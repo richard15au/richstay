@@ -1,3 +1,4 @@
+using RichStay.Application.Common.Exceptions;
 using RichStay.Application.Common.Interfaces;
 
 namespace RichStay.Application.Bookings.Queries.GetBookingByRef;
@@ -8,25 +9,32 @@ public class GetBookingByRefQueryHandler : IRequestHandler<GetBookingByRefQuery,
 {
     private readonly IApplicationDbContext _context;
     private readonly IMapper _mapper;
+    private readonly IUser _user;
 
-    public GetBookingByRefQueryHandler(IApplicationDbContext context, IMapper mapper)
+    public GetBookingByRefQueryHandler(IApplicationDbContext context, IMapper mapper, IUser user)
     {
         _context = context;
         _mapper = mapper;
+        _user = user;
     }
 
     public async Task<BookingDto> Handle(GetBookingByRefQuery request, CancellationToken cancellationToken)
     {
         var bookingReference = request.BookingReference.ToLower();
 
-        var dto = await _context.Bookings
+        var booking = await _context.Bookings
             .AsNoTracking()
-            .Where(b => b.BookingReference.ToLower() == bookingReference)
-            .ProjectTo<BookingDto>(_mapper.ConfigurationProvider)
-            .FirstOrDefaultAsync(cancellationToken);
+            .Include(b => b.Property)
+            .Include(b => b.GuestRequests)
+            .FirstOrDefaultAsync(b => b.BookingReference.ToLower() == bookingReference, cancellationToken);
 
-        Guard.Against.NotFound(request.BookingReference, dto);
+        Guard.Against.NotFound(request.BookingReference, booking);
 
-        return dto;
+        if (!_user.IsHostOrAdmin && !string.Equals(booking.GuestUserId, _user.Id, StringComparison.Ordinal))
+        {
+            throw new ForbiddenAccessException();
+        }
+
+        return _mapper.Map<BookingDto>(booking);
     }
 }

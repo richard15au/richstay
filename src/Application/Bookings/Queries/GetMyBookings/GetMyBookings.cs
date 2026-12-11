@@ -19,7 +19,12 @@ public class GetMyBookingsQueryHandler : IRequestHandler<GetMyBookingsQuery, Lis
 
     public async Task<List<BookingDto>> Handle(GetMyBookingsQuery request, CancellationToken cancellationToken)
     {
-        var guestUserId = _user.Id ?? "demo-guest-1";
+        var guestUserId = _user.Id;
+
+        if (string.IsNullOrEmpty(guestUserId))
+        {
+            throw new UnauthorizedAccessException();
+        }
 
         return await _context.Bookings
             .AsNoTracking()

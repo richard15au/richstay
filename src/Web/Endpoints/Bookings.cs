@@ -4,6 +4,7 @@ using RichStay.Application.Bookings.Queries;
 using RichStay.Application.Bookings.Queries.GetAllBookings;
 using RichStay.Application.Bookings.Queries.GetBookingByRef;
 using RichStay.Application.Bookings.Queries.GetMyBookings;
+using RichStay.Domain.Constants;
 using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace RichStay.Web.Endpoints;
@@ -12,11 +13,11 @@ public class Bookings : EndpointGroupBase
 {
     public override void Map(RouteGroupBuilder groupBuilder)
     {
-        groupBuilder.MapGet(GetAllBookings);
-        groupBuilder.MapGet(GetMyBookings, "mine");
-        groupBuilder.MapGet(GetBookingByRef, "ref/{bookingRef}");
-        groupBuilder.MapPost(CreateBooking);
-        groupBuilder.MapPost(CancelBooking, "{id}/cancel");
+        groupBuilder.MapGet(GetAllBookings).RequireAuthorization(Policies.RequireHostOrAdmin);
+        groupBuilder.MapGet(GetMyBookings, "mine").RequireAuthorization(Policies.RequireGuestOrHigher);
+        groupBuilder.MapGet(GetBookingByRef, "ref/{bookingRef}").RequireAuthorization(Policies.RequireGuestOrHigher);
+        groupBuilder.MapPost(CreateBooking).RequireAuthorization(Policies.RequireGuestOrHigher);
+        groupBuilder.MapPost(CancelBooking, "{id}/cancel").RequireAuthorization(Policies.RequireGuestOrHigher);
     }
 
     public async Task<Ok<List<BookingDto>>> GetAllBookings(ISender sender)

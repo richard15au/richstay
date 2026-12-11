@@ -2,6 +2,7 @@ using RichStay.Application.Properties.Commands.CreateProperty;
 using RichStay.Application.Properties.Queries;
 using RichStay.Application.Properties.Queries.GetProperties;
 using RichStay.Application.Properties.Queries.GetPropertyById;
+using RichStay.Domain.Constants;
 using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace RichStay.Web.Endpoints;
@@ -12,7 +13,7 @@ public class Properties : EndpointGroupBase
     {
         groupBuilder.MapGet(GetProperties);
         groupBuilder.MapGet(GetPropertyById, "{id}");
-        groupBuilder.MapPost(CreateProperty);
+        groupBuilder.MapPost(CreateProperty).RequireAuthorization(Policies.RequireHostOrAdmin);
     }
 
     public async Task<Ok<List<PropertyDto>>> GetProperties(ISender sender, [AsParameters] GetPropertiesQuery query)

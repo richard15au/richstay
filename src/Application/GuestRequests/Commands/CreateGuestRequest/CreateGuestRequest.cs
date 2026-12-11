@@ -1,3 +1,4 @@
+using RichStay.Application.Common.Exceptions;
 using RichStay.Application.Common.Interfaces;
 using RichStay.Domain.Entities;
 using RichStay.Domain.Enums;
@@ -9,10 +10,12 @@ public record CreateGuestRequestCommand(int BookingId, GuestRequestType RequestT
 public class CreateGuestRequestCommandHandler : IRequestHandler<CreateGuestRequestCommand, int>
 {
     private readonly IApplicationDbContext _context;
+    private readonly IUser _user;
 
-    public CreateGuestRequestCommandHandler(IApplicationDbContext context)
+    public CreateGuestRequestCommandHandler(IApplicationDbContext context, IUser user)
     {
         _context = context;
+        _user = user;
     }
 
     public async Task<int> Handle(CreateGuestRequestCommand request, CancellationToken cancellationToken)
@@ -21,6 +24,11 @@ public class CreateGuestRequestCommandHandler : IRequestHandler<CreateGuestReque
             .FindAsync(new object[] { request.BookingId }, cancellationToken);
 
         Guard.Against.NotFound(request.BookingId, booking);
+
+        if (!_user.IsHostOrAdmin && !string.Equals(booking.GuestUserId, _user.Id, StringComparison.Ordinal))
+        {
+            throw new ForbiddenAccessException();
+        }
 
         var entity = new GuestRequest
         {

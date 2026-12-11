@@ -1,5 +1,4 @@
 ﻿using RichStay.Application.Common.Interfaces;
-using RichStay.Domain.Constants;
 using RichStay.Infrastructure.Data;
 using RichStay.Infrastructure.Data.Interceptors;
 using RichStay.Infrastructure.Identity;
@@ -34,14 +33,13 @@ public static class DependencyInjection
         builder.Services.AddScoped<ApplicationDbContextInitialiser>();
 
         builder.Services
-            .AddDefaultIdentity<ApplicationUser>()
+            .AddIdentityCore<ApplicationUser>()
             .AddRoles<IdentityRole>()
             .AddEntityFrameworkStores<ApplicationDbContext>();
 
         builder.Services.AddSingleton(TimeProvider.System);
         builder.Services.AddTransient<IIdentityService, IdentityService>();
 
-        builder.Services.AddAuthorization(options =>
-            options.AddPolicy(Policies.CanPurge, policy => policy.RequireRole(Roles.Administrator)));
+        builder.AddRichStayAuthenticationAndAuthorization();
     }
 }

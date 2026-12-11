@@ -24,6 +24,13 @@ public class CreateBookingCommandHandler : IRequestHandler<CreateBookingCommand,
 
     public async Task<BookingDto> Handle(CreateBookingCommand request, CancellationToken cancellationToken)
     {
+        var guestUserId = _user.Id;
+
+        if (string.IsNullOrEmpty(guestUserId))
+        {
+            throw new UnauthorizedAccessException();
+        }
+
         var property = await _context.Properties
             .FindAsync(new object[] { request.PropertyId }, cancellationToken);
 
@@ -58,7 +65,7 @@ public class CreateBookingCommandHandler : IRequestHandler<CreateBookingCommand,
             BookingReference = await NewBookingReferenceAsync(cancellationToken),
             Property = property,
             PropertyId = request.PropertyId,
-            GuestUserId = _user.Id ?? "demo-guest-1",
+            GuestUserId = guestUserId,
             GuestName = request.GuestName,
             GuestEmail = request.GuestEmail,
             CheckInDate = request.CheckInDate,
