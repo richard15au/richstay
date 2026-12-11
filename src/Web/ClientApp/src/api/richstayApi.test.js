@@ -1,8 +1,11 @@
 import {
   cancelBooking,
   createBooking,
+  getAuthMe,
   getGuestRequests,
+  getMyBookings,
   getProperties,
+  setAuthHeaderProvider,
   updateGuestRequest,
 } from './richstayApi';
 
@@ -33,6 +36,7 @@ describe('richstayApi', () => {
   });
 
   afterEach(() => {
+    setAuthHeaderProvider(null);
     delete global.fetch;
   });
 
@@ -149,5 +153,82 @@ describe('richstayApi', () => {
     await expect(getProperties()).rejects.toThrow(
       'Could not reach RichStay. Check your connection and try again.',
     );
+  });
+
+  it('fetches the current auth state from /api/Auth/me', async () => {
+    const me = {
+      isAuthenticated: true,
+      userId: 'demo-host-1',
+      name: 'Demo Host',
+      email: 'host@richstay.local',
+      roles: ['Host'],
+      authMode: 'DevDemo',
+    };
+    global.fetch.mockResolvedValue(jsonResponse(me));
+
+    await expect(getAuthMe()).resolves.toEqual(me);
+    expect(global.fetch).toHaveBeenCalledWith('/api/Auth/me', undefined);
+  });
+
+  it('sends the demo role headers from the auth header provider', async () => {
+    global.fetch.mockResolvedValue(jsonResponse([]));
+    setAuthHeaderProvider(async () => ({
+      'X-Demo-Roles': 'Host',
+      'X-Demo-User-Id': 'demo-host-1',
+    }));
+
+    await getProperties();
+
+    expect(global.fetch).toHaveBeenCalledWith('/api/Properties', {
+      headers: { 'X-Demo-Roles': 'Host', 'X-Demo-User-Id': 'demo-host-1' },
+    });
+  });
+
+  it('merges the Authorization header with existing request headers', async () => {
+    global.fetch.mockResolvedValue(jsonResponse({ id: 11 }, 201));
+    setAuthHeaderProvider(async () => ({ Authorization: 'Bearer token-123' }));
+
+    await createBooking(bookingRequest);
+
+    expect(global.fetch).toHaveBeenCalledWith(
+      '/api/Bookings',
+      expect.objectContaining({
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: 'Bearer token-123',
+        },
+      }),
+    );
+  });
+
+  it('sends no auth headers once the provider is cleared', async () => {
+    global.fetch.mockResolvedValue(jsonResponse([]));
+    setAuthHeaderProvider(async () => ({ Authorization: 'Bearer token-123' }));
+    setAuthHeaderProvider(null);
+
+    await cancelBooking(7);
+
+    expect(global.fetch).toHaveBeenCalledWith('/api/Bookings/7/cancel', { method: 'POST' });
+  });
+
+  it('asks the user to sign in when the API rejects the request with 401', async () => {
+    global.fetch.mockResolvedValue(errorResponse({}, 401));
+
+    await expect(getMyBookings()).rejects.toThrow('Please sign in to continue.');
+  });
+
+  it('explains a missing permission on 403', async () => {
+    global.fetch.mockResolvedValue(errorResponse({}, 403));
+
+    await expect(getMyBookings()).rejects.toThrow("You don't have permission for this action.");
+  });
+
+  it('prefers a specific server message on 403', async () => {
+    global.fetch.mockResolvedValue(
+      errorResponse({ detail: 'Only hosts who own this stay can edit it.' }, 403),
+    );
+
+    await expect(getMyBookings()).rejects.toThrow('Only hosts who own this stay can edit it.');
   });
 });

@@ -10,6 +10,7 @@ import {
   guestRequestTypeLabels,
   guestRequestTypes,
 } from '../api/richstayApi';
+import { useAuth } from '../auth/AuthContext';
 import {
   BookingStatusBadge,
   cardClass,
@@ -32,6 +33,7 @@ const isActive = (status: BookingStatus) =>
   status === BookingStatus.Pending || status === BookingStatus.Confirmed;
 
 export function MyBookingsPage() {
+  const { authMode, isAuthenticated, signIn } = useAuth();
   const [bookings, setBookings] = useState<BookingDto[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -45,7 +47,14 @@ export function MyBookingsPage() {
   const [cancellingId, setCancellingId] = useState<number | null>(null);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
 
+  const needsSignIn = authMode === 'EntraId' && !isAuthenticated;
+
   useEffect(() => {
+    if (needsSignIn) {
+      setIsLoading(false);
+      return;
+    }
+
     let isCurrent = true;
 
     setIsLoading(true);
@@ -68,7 +77,35 @@ export function MyBookingsPage() {
     return () => {
       isCurrent = false;
     };
-  }, [reloadKey]);
+  }, [reloadKey, needsSignIn]);
+
+  if (needsSignIn) {
+    return (
+      <div className="mx-auto max-w-4xl px-4 py-10">
+        <div className={`${cardClass} p-8`}>
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Sign in to continue</h1>
+          <p className="mt-2 max-w-prose text-sm text-slate-600">
+            Your bookings, guest requests and cancellations live behind your Microsoft account. Sign
+            in to see this stay history.
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              void signIn();
+            }}
+            className={`${primaryButtonClass} mt-4`}
+          >
+            Sign in with Microsoft
+          </button>
+          <p className="mt-4 text-sm text-slate-600">
+            <Link to="/" className={`rounded font-medium text-slate-900 hover:underline ${focusRing}`}>
+              Browse stays
+            </Link>
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   function toggleRequestForm(bookingId: number) {
     setFeedback(null);

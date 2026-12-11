@@ -1,4 +1,5 @@
 import { FormEvent, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   BookingDto,
   createProperty,
@@ -13,6 +14,7 @@ import {
   PropertyDto,
   updateGuestRequest,
 } from '../api/richstayApi';
+import { useAuth } from '../auth/AuthContext';
 import {
   BookingStatusBadge,
   cardClass,
@@ -53,6 +55,7 @@ interface RequestDraft {
 }
 
 export function HostDashboardPage() {
+  const { authMode, isHostOrAdmin } = useAuth();
   const [properties, setProperties] = useState<PropertyDto[]>([]);
   const [bookings, setBookings] = useState<BookingDto[]>([]);
   const [requests, setRequests] = useState<GuestRequestDto[]>([]);
@@ -72,6 +75,11 @@ export function HostDashboardPage() {
   const [propertyNotice, setPropertyNotice] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!isHostOrAdmin) {
+      setIsLoading(false);
+      return;
+    }
+
     let isCurrent = true;
 
     setIsLoading(true);
@@ -106,7 +114,32 @@ export function HostDashboardPage() {
     return () => {
       isCurrent = false;
     };
-  }, [reloadKey]);
+  }, [reloadKey, isHostOrAdmin]);
+
+  if (!isHostOrAdmin) {
+    return (
+      <div className="mx-auto max-w-4xl px-4 py-10">
+        <div className={`${cardClass} p-8`}>
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+            Access restricted
+          </h1>
+          <p className="mt-2 max-w-prose text-sm text-slate-600">
+            The host dashboard is for hosts only. It requires the{' '}
+            <span className="font-medium text-slate-900">Host</span> or{' '}
+            <span className="font-medium text-slate-900">Admin</span> role.
+          </p>
+          {authMode === 'DevDemo' && (
+            <p className="mt-2 max-w-prose text-sm text-slate-600">
+              Switch role to Host or Admin in the top bar to look around the dashboard.
+            </p>
+          )}
+          <Link to="/" className={`${primaryButtonClass} mt-4`}>
+            Browse stays
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   async function saveRequest(requestId: number) {
     const draft = drafts[requestId];

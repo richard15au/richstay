@@ -1,5 +1,33 @@
 const apiBase = '/api';
 
+export type AuthHeaderProvider = () => Promise<Record<string, string>>;
+
+let authHeaderProvider: AuthHeaderProvider | null = null;
+
+export function setAuthHeaderProvider(provider: AuthHeaderProvider | null): void {
+  authHeaderProvider = provider;
+}
+
+async function readAuthHeaders(): Promise<Record<string, string>> {
+  if (!authHeaderProvider) return {};
+
+  try {
+    return await authHeaderProvider();
+  } catch {
+    // A failed token request should surface as a normal 401 from the API, not an unhandled error.
+    return {};
+  }
+}
+
+export interface AuthMeDto {
+  isAuthenticated: boolean;
+  userId: string | null;
+  name: string | null;
+  email: string | null;
+  roles: string[];
+  authMode: string;
+}
+
 export interface PropertyDto {
   id: number;
   name: string;
@@ -152,10 +180,16 @@ interface ProblemDetails {
 }
 
 async function send<T>(path: string, init?: RequestInit): Promise<T> {
+  const authHeaders = await readAuthHeaders();
+  const requestInit =
+    Object.keys(authHeaders).length > 0
+      ? { ...init, headers: { ...init?.headers, ...authHeaders } }
+      : init;
+
   let response: Response;
 
   try {
-    response = await fetch(`${apiBase}${path}`, init);
+    response = await fetch(`${apiBase}${path}`, requestInit);
   } catch {
     throw new Error('Could not reach RichStay. Check your connection and try again.');
   }
@@ -176,7 +210,13 @@ function sendJson<T>(path: string, method: 'POST' | 'PUT', body: unknown): Promi
 }
 
 async function readErrorMessage(response: Response): Promise<string> {
-  const fallback = `Something went wrong (HTTP ${response.status}). Please try again.`;
+  const statusFallbacks: Record<number, string> = {
+    401: 'Please sign in to continue.',
+    403: "You don't have permission for this action.",
+  };
+  const fallback =
+    statusFallbacks[response.status] ??
+    `Something went wrong (HTTP ${response.status}). Please try again.`;
 
   try {
     const problem = (await response.json()) as ProblemDetails;
@@ -190,6 +230,10 @@ async function readErrorMessage(response: Response): Promise<string> {
   } catch {
     return fallback;
   }
+}
+
+export function getAuthMe(): Promise<AuthMeDto> {
+  return send<AuthMeDto>('/Auth/me');
 }
 
 export function getProperties(filters: PropertyFilters = {}): Promise<PropertyDto[]> {
