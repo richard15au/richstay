@@ -10,6 +10,52 @@
 
 import followIfLoginRedirect from './components/api-authorization/followIfLoginRedirect';
 
+export class AuthClient {
+    private http: { fetch(url: RequestInfo, init?: RequestInit): Promise<Response> };
+    private baseUrl: string;
+    protected jsonParseReviver: ((key: string, value: any) => any) | undefined = undefined;
+
+    constructor(baseUrl?: string, http?: { fetch(url: RequestInfo, init?: RequestInit): Promise<Response> }) {
+        this.http = http ? http : window as any;
+        this.baseUrl = baseUrl !== undefined && baseUrl !== null ? baseUrl : "";
+    }
+
+    authMe(): Promise<AuthMeDto> {
+        let url_ = this.baseUrl + "/api/Auth/me";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: RequestInit = {
+            method: "GET",
+            headers: {
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processAuthMe(_response);
+        });
+    }
+
+    protected processAuthMe(response: Response): Promise<AuthMeDto> {
+        followIfLoginRedirect(response);
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            let resultData200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result200 = AuthMeDto.fromJS(resultData200);
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<AuthMeDto>(null as any);
+    }
+}
+
 export class BookingsClient {
     private http: { fetch(url: RequestInfo, init?: RequestInit): Promise<Response> };
     private baseUrl: string;
@@ -213,6 +259,94 @@ export class BookingsClient {
             });
         }
         return Promise.resolve<void>(null as any);
+    }
+}
+
+export class ConciergeClient {
+    private http: { fetch(url: RequestInfo, init?: RequestInit): Promise<Response> };
+    private baseUrl: string;
+    protected jsonParseReviver: ((key: string, value: any) => any) | undefined = undefined;
+
+    constructor(baseUrl?: string, http?: { fetch(url: RequestInfo, init?: RequestInit): Promise<Response> }) {
+        this.http = http ? http : window as any;
+        this.baseUrl = baseUrl !== undefined && baseUrl !== null ? baseUrl : "";
+    }
+
+    chat(request: ConciergeChatRequest): Promise<void> {
+        let url_ = this.baseUrl + "/api/Concierge/chat";
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(request);
+
+        let options_: RequestInit = {
+            body: content_,
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processChat(_response);
+        });
+    }
+
+    protected processChat(response: Response): Promise<void> {
+        followIfLoginRedirect(response);
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            return;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<void>(null as any);
+    }
+
+    getMySessions(): Promise<ChatSessionDto[]> {
+        let url_ = this.baseUrl + "/api/Concierge/sessions";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: RequestInit = {
+            method: "GET",
+            headers: {
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processGetMySessions(_response);
+        });
+    }
+
+    protected processGetMySessions(response: Response): Promise<ChatSessionDto[]> {
+        followIfLoginRedirect(response);
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            let resultData200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            if (Array.isArray(resultData200)) {
+                result200 = [] as any;
+                for (let item of resultData200)
+                    result200!.push(ChatSessionDto.fromJS(item));
+            }
+            else {
+                result200 = <any>null;
+            }
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<ChatSessionDto[]>(null as any);
     }
 }
 
@@ -921,6 +1055,70 @@ export class WeatherForecastsClient {
     }
 }
 
+export class AuthMeDto implements IAuthMeDto {
+    isAuthenticated?: boolean;
+    userId?: string | undefined;
+    name?: string | undefined;
+    email?: string | undefined;
+    roles?: string[];
+    authMode?: string;
+
+    constructor(data?: IAuthMeDto) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (<any>this)[property] = (<any>data)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.isAuthenticated = _data["isAuthenticated"];
+            this.userId = _data["userId"];
+            this.name = _data["name"];
+            this.email = _data["email"];
+            if (Array.isArray(_data["roles"])) {
+                this.roles = [] as any;
+                for (let item of _data["roles"])
+                    this.roles!.push(item);
+            }
+            this.authMode = _data["authMode"];
+        }
+    }
+
+    static fromJS(data: any): AuthMeDto {
+        data = typeof data === 'object' ? data : {};
+        let result = new AuthMeDto();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["isAuthenticated"] = this.isAuthenticated;
+        data["userId"] = this.userId;
+        data["name"] = this.name;
+        data["email"] = this.email;
+        if (Array.isArray(this.roles)) {
+            data["roles"] = [];
+            for (let item of this.roles)
+                data["roles"].push(item);
+        }
+        data["authMode"] = this.authMode;
+        return data;
+    }
+}
+
+export interface IAuthMeDto {
+    isAuthenticated?: boolean;
+    userId?: string | undefined;
+    name?: string | undefined;
+    email?: string | undefined;
+    roles?: string[];
+    authMode?: string;
+}
+
 export class BookingDto implements IBookingDto {
     id?: number;
     bookingReference?: string;
@@ -1074,6 +1272,214 @@ export interface ICreateBookingCommand {
     checkInDate?: Date;
     checkOutDate?: Date;
     guestsCount?: number;
+}
+
+export class ConciergeChatRequest implements IConciergeChatRequest {
+    sessionId?: number | undefined;
+    message?: string;
+
+    constructor(data?: IConciergeChatRequest) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (<any>this)[property] = (<any>data)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.sessionId = _data["sessionId"];
+            this.message = _data["message"];
+        }
+    }
+
+    static fromJS(data: any): ConciergeChatRequest {
+        data = typeof data === 'object' ? data : {};
+        let result = new ConciergeChatRequest();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["sessionId"] = this.sessionId;
+        data["message"] = this.message;
+        return data;
+    }
+}
+
+export interface IConciergeChatRequest {
+    sessionId?: number | undefined;
+    message?: string;
+}
+
+export class ChatSessionDto implements IChatSessionDto {
+    id?: number;
+    title?: string;
+    created?: Date;
+    lastModified?: Date;
+    messages?: ChatMessageDto[];
+
+    constructor(data?: IChatSessionDto) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (<any>this)[property] = (<any>data)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.id = _data["id"];
+            this.title = _data["title"];
+            this.created = _data["created"] ? new Date(_data["created"].toString()) : <any>undefined;
+            this.lastModified = _data["lastModified"] ? new Date(_data["lastModified"].toString()) : <any>undefined;
+            if (Array.isArray(_data["messages"])) {
+                this.messages = [] as any;
+                for (let item of _data["messages"])
+                    this.messages!.push(ChatMessageDto.fromJS(item));
+            }
+        }
+    }
+
+    static fromJS(data: any): ChatSessionDto {
+        data = typeof data === 'object' ? data : {};
+        let result = new ChatSessionDto();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["id"] = this.id;
+        data["title"] = this.title;
+        data["created"] = this.created ? this.created.toISOString() : <any>undefined;
+        data["lastModified"] = this.lastModified ? this.lastModified.toISOString() : <any>undefined;
+        if (Array.isArray(this.messages)) {
+            data["messages"] = [];
+            for (let item of this.messages)
+                data["messages"].push(item.toJSON());
+        }
+        return data;
+    }
+}
+
+export interface IChatSessionDto {
+    id?: number;
+    title?: string;
+    created?: Date;
+    lastModified?: Date;
+    messages?: ChatMessageDto[];
+}
+
+export class ChatMessageDto implements IChatMessageDto {
+    id?: number;
+    role?: string;
+    content?: string;
+    citations?: PolicyCitation[];
+    created?: Date;
+
+    constructor(data?: IChatMessageDto) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (<any>this)[property] = (<any>data)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.id = _data["id"];
+            this.role = _data["role"];
+            this.content = _data["content"];
+            if (Array.isArray(_data["citations"])) {
+                this.citations = [] as any;
+                for (let item of _data["citations"])
+                    this.citations!.push(PolicyCitation.fromJS(item));
+            }
+            this.created = _data["created"] ? new Date(_data["created"].toString()) : <any>undefined;
+        }
+    }
+
+    static fromJS(data: any): ChatMessageDto {
+        data = typeof data === 'object' ? data : {};
+        let result = new ChatMessageDto();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["id"] = this.id;
+        data["role"] = this.role;
+        data["content"] = this.content;
+        if (Array.isArray(this.citations)) {
+            data["citations"] = [];
+            for (let item of this.citations)
+                data["citations"].push(item.toJSON());
+        }
+        data["created"] = this.created ? this.created.toISOString() : <any>undefined;
+        return data;
+    }
+}
+
+export interface IChatMessageDto {
+    id?: number;
+    role?: string;
+    content?: string;
+    citations?: PolicyCitation[];
+    created?: Date;
+}
+
+export class PolicyCitation implements IPolicyCitation {
+    propertyId?: number;
+    propertyName?: string;
+    policyType?: string;
+    excerpt?: string;
+
+    constructor(data?: IPolicyCitation) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (<any>this)[property] = (<any>data)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.propertyId = _data["propertyId"];
+            this.propertyName = _data["propertyName"];
+            this.policyType = _data["policyType"];
+            this.excerpt = _data["excerpt"];
+        }
+    }
+
+    static fromJS(data: any): PolicyCitation {
+        data = typeof data === 'object' ? data : {};
+        let result = new PolicyCitation();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["propertyId"] = this.propertyId;
+        data["propertyName"] = this.propertyName;
+        data["policyType"] = this.policyType;
+        data["excerpt"] = this.excerpt;
+        return data;
+    }
+}
+
+export interface IPolicyCitation {
+    propertyId?: number;
+    propertyName?: string;
+    policyType?: string;
+    excerpt?: string;
 }
 
 export class GuestRequestDto implements IGuestRequestDto {

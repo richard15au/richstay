@@ -1,5 +1,33 @@
 const apiBase = '/api';
 
+export type AuthHeaderProvider = () => Promise<Record<string, string>>;
+
+let authHeaderProvider: AuthHeaderProvider | null = null;
+
+export function setAuthHeaderProvider(provider: AuthHeaderProvider | null): void {
+  authHeaderProvider = provider;
+}
+
+async function readAuthHeaders(): Promise<Record<string, string>> {
+  if (!authHeaderProvider) return {};
+
+  try {
+    return await authHeaderProvider();
+  } catch {
+    // A failed token request should surface as a normal 401 from the API, not an unhandled error.
+    return {};
+  }
+}
+
+export interface AuthMeDto {
+  isAuthenticated: boolean;
+  userId: string | null;
+  name: string | null;
+  email: string | null;
+  roles: string[];
+  authMode: string;
+}
+
 export interface PropertyDto {
   id: number;
   name: string;
@@ -104,6 +132,37 @@ export const guestRequestStatuses: GuestRequestStatus[] = [
   GuestRequestStatus.Declined,
 ];
 
+export interface PolicyCitation {
+  propertyId: number;
+  propertyName: string;
+  policyType: string;
+  excerpt: string;
+}
+
+export interface ChatMessageDto {
+  id: number;
+  role: string;
+  content: string;
+  citations: PolicyCitation[];
+  created: string;
+}
+
+export interface ChatSessionDto {
+  id: number;
+  title: string;
+  created: string;
+  lastModified: string;
+  messages: ChatMessageDto[];
+}
+
+export interface ConciergeStreamEvent {
+  type: 'session' | 'delta' | 'citations' | 'blocked' | 'error' | 'done';
+  sessionId?: number;
+  delta?: string;
+  citations?: PolicyCitation[];
+  error?: string;
+}
+
 export interface PropertyFilters {
   location?: string;
   maxPrice?: number;
@@ -152,10 +211,16 @@ interface ProblemDetails {
 }
 
 async function send<T>(path: string, init?: RequestInit): Promise<T> {
+  const authHeaders = await readAuthHeaders();
+  const requestInit =
+    Object.keys(authHeaders).length > 0
+      ? { ...init, headers: { ...init?.headers, ...authHeaders } }
+      : init;
+
   let response: Response;
 
   try {
-    response = await fetch(`${apiBase}${path}`, init);
+    response = await fetch(`${apiBase}${path}`, requestInit);
   } catch {
     throw new Error('Could not reach RichStay. Check your connection and try again.');
   }
@@ -176,7 +241,13 @@ function sendJson<T>(path: string, method: 'POST' | 'PUT', body: unknown): Promi
 }
 
 async function readErrorMessage(response: Response): Promise<string> {
-  const fallback = `Something went wrong (HTTP ${response.status}). Please try again.`;
+  const statusFallbacks: Record<number, string> = {
+    401: 'Please sign in to continue.',
+    403: "You don't have permission for this action.",
+  };
+  const fallback =
+    statusFallbacks[response.status] ??
+    `Something went wrong (HTTP ${response.status}). Please try again.`;
 
   try {
     const problem = (await response.json()) as ProblemDetails;
@@ -190,6 +261,10 @@ async function readErrorMessage(response: Response): Promise<string> {
   } catch {
     return fallback;
   }
+}
+
+export function getAuthMe(): Promise<AuthMeDto> {
+  return send<AuthMeDto>('/Auth/me');
 }
 
 export function getProperties(filters: PropertyFilters = {}): Promise<PropertyDto[]> {
@@ -248,4 +323,99 @@ export function createGuestRequest(request: CreateGuestRequestRequest): Promise<
 
 export function updateGuestRequest(id: number, request: UpdateGuestRequestRequest): Promise<void> {
   return sendJson<void>(`/GuestRequests/${id}`, 'PUT', request);
+}
+
+export function getConciergeSessions(): Promise<ChatSessionDto[]> {
+  return send<ChatSessionDto[]>('/Concierge/sessions');
+}
+
+function emitSseEvents(chunk: string, onEvent: (event: ConciergeStreamEvent) => void): void {
+  for (const line of chunk.split('\n')) {
+    if (!line.startsWith('data:')) continue;
+
+    const payload = line.slice('data:'.length).trim();
+
+    if (!payload) continue;
+
+    let event: ConciergeStreamEvent;
+
+    try {
+      event = JSON.parse(payload) as ConciergeStreamEvent;
+    } catch {
+      // One malformed frame should not end the rest of the stream.
+      continue;
+    }
+
+    onEvent(event);
+  }
+}
+
+export async function streamConciergeChat(
+  sessionId: number | null,
+  message: string,
+  onEvent: (event: ConciergeStreamEvent) => void,
+  signal?: AbortSignal,
+): Promise<void> {
+  const authHeaders = await readAuthHeaders();
+
+  let response: Response;
+
+  try {
+    response = await fetch(`${apiBase}/Concierge/chat`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'text/event-stream',
+        ...authHeaders,
+      },
+      body: JSON.stringify({ sessionId, message }),
+      signal,
+    });
+  } catch {
+    if (signal?.aborted) return;
+
+    throw new Error('Could not reach RichStay. Check your connection and try again.');
+  }
+
+  if (!response.ok) {
+    throw new Error(await readErrorMessage(response));
+  }
+
+  const reader = response.body?.getReader();
+
+  if (!reader) {
+    throw new Error('The concierge reply could not be read. Please try again.');
+  }
+
+  const decoder = new TextDecoder();
+  let buffer = '';
+
+  for (;;) {
+    let chunk: ReadableStreamReadResult<Uint8Array>;
+
+    try {
+      chunk = await reader.read();
+    } catch {
+      if (signal?.aborted) return;
+
+      throw new Error('The concierge reply stopped unexpectedly. Please try again.');
+    }
+
+    if (chunk.done) break;
+
+    buffer += decoder.decode(chunk.value, { stream: true });
+
+    // Events are separated by a blank line and can straddle chunk boundaries.
+    let boundary = buffer.indexOf('\n\n');
+
+    while (boundary >= 0) {
+      emitSseEvents(buffer.slice(0, boundary), onEvent);
+      buffer = buffer.slice(boundary + 2);
+      boundary = buffer.indexOf('\n\n');
+    }
+  }
+
+  if (buffer.trim()) {
+    emitSseEvents(buffer, onEvent);
+  }
 }

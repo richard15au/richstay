@@ -2,6 +2,7 @@ using RichStay.Application.GuestRequests.Commands.CreateGuestRequest;
 using RichStay.Application.GuestRequests.Commands.UpdateGuestRequestStatus;
 using RichStay.Application.GuestRequests.Queries;
 using RichStay.Application.GuestRequests.Queries.GetGuestRequests;
+using RichStay.Domain.Constants;
 using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace RichStay.Web.Endpoints;
@@ -10,9 +11,9 @@ public class GuestRequests : EndpointGroupBase
 {
     public override void Map(RouteGroupBuilder groupBuilder)
     {
-        groupBuilder.MapGet(GetGuestRequests);
-        groupBuilder.MapPost(CreateGuestRequest);
-        groupBuilder.MapPut(UpdateGuestRequestStatus, "{id}");
+        groupBuilder.MapGet(GetGuestRequests).RequireAuthorization(Policies.RequireHostOrAdmin);
+        groupBuilder.MapPost(CreateGuestRequest).RequireAuthorization(Policies.RequireGuestOrHigher);
+        groupBuilder.MapPut(UpdateGuestRequestStatus, "{id}").RequireAuthorization(Policies.RequireHostOrAdmin);
     }
 
     public async Task<Ok<List<GuestRequestDto>>> GetGuestRequests(ISender sender, [AsParameters] GetGuestRequestsQuery query)

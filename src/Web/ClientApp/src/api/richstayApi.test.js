@@ -1,10 +1,37 @@
+import { TextDecoder, TextEncoder } from 'util';
 import {
   cancelBooking,
   createBooking,
+  getAuthMe,
+  getConciergeSessions,
   getGuestRequests,
+  getMyBookings,
   getProperties,
+  setAuthHeaderProvider,
+  streamConciergeChat,
   updateGuestRequest,
 } from './richstayApi';
+
+// jsdom does not ship the encoding APIs the SSE reader relies on.
+global.TextDecoder = global.TextDecoder ?? TextDecoder;
+global.TextEncoder = global.TextEncoder ?? TextEncoder;
+
+const streamResponse = (...chunks) => ({
+  ok: true,
+  status: 200,
+  body: {
+    getReader: () => {
+      let index = 0;
+
+      return {
+        read: async () =>
+          index < chunks.length
+            ? { done: false, value: new TextEncoder().encode(chunks[index++]) }
+            : { done: true, value: undefined },
+      };
+    },
+  },
+});
 
 const bookingRequest = {
   propertyId: 3,
@@ -33,6 +60,7 @@ describe('richstayApi', () => {
   });
 
   afterEach(() => {
+    setAuthHeaderProvider(null);
     delete global.fetch;
   });
 
@@ -147,6 +175,181 @@ describe('richstayApi', () => {
     global.fetch.mockRejectedValue(new TypeError('Failed to fetch'));
 
     await expect(getProperties()).rejects.toThrow(
+      'Could not reach RichStay. Check your connection and try again.',
+    );
+  });
+
+  it('fetches the current auth state from /api/Auth/me', async () => {
+    const me = {
+      isAuthenticated: true,
+      userId: 'demo-host-1',
+      name: 'Demo Host',
+      email: 'host@richstay.local',
+      roles: ['Host'],
+      authMode: 'DevDemo',
+    };
+    global.fetch.mockResolvedValue(jsonResponse(me));
+
+    await expect(getAuthMe()).resolves.toEqual(me);
+    expect(global.fetch).toHaveBeenCalledWith('/api/Auth/me', undefined);
+  });
+
+  it('sends the demo role headers from the auth header provider', async () => {
+    global.fetch.mockResolvedValue(jsonResponse([]));
+    setAuthHeaderProvider(async () => ({
+      'X-Demo-Roles': 'Host',
+      'X-Demo-User-Id': 'demo-host-1',
+    }));
+
+    await getProperties();
+
+    expect(global.fetch).toHaveBeenCalledWith('/api/Properties', {
+      headers: { 'X-Demo-Roles': 'Host', 'X-Demo-User-Id': 'demo-host-1' },
+    });
+  });
+
+  it('merges the Authorization header with existing request headers', async () => {
+    global.fetch.mockResolvedValue(jsonResponse({ id: 11 }, 201));
+    setAuthHeaderProvider(async () => ({ Authorization: 'Bearer token-123' }));
+
+    await createBooking(bookingRequest);
+
+    expect(global.fetch).toHaveBeenCalledWith(
+      '/api/Bookings',
+      expect.objectContaining({
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: 'Bearer token-123',
+        },
+      }),
+    );
+  });
+
+  it('sends no auth headers once the provider is cleared', async () => {
+    global.fetch.mockResolvedValue(jsonResponse([]));
+    setAuthHeaderProvider(async () => ({ Authorization: 'Bearer token-123' }));
+    setAuthHeaderProvider(null);
+
+    await cancelBooking(7);
+
+    expect(global.fetch).toHaveBeenCalledWith('/api/Bookings/7/cancel', { method: 'POST' });
+  });
+
+  it('asks the user to sign in when the API rejects the request with 401', async () => {
+    global.fetch.mockResolvedValue(errorResponse({}, 401));
+
+    await expect(getMyBookings()).rejects.toThrow('Please sign in to continue.');
+  });
+
+  it('explains a missing permission on 403', async () => {
+    global.fetch.mockResolvedValue(errorResponse({}, 403));
+
+    await expect(getMyBookings()).rejects.toThrow("You don't have permission for this action.");
+  });
+
+  it('prefers a specific server message on 403', async () => {
+    global.fetch.mockResolvedValue(
+      errorResponse({ detail: 'Only hosts who own this stay can edit it.' }, 403),
+    );
+
+    await expect(getMyBookings()).rejects.toThrow('Only hosts who own this stay can edit it.');
+  });
+
+  it('fetches concierge chat history with auth headers', async () => {
+    const sessions = [
+      {
+        id: 1,
+        title: 'Policy questions',
+        created: '2026-01-01T10:00:00Z',
+        lastModified: '2026-01-01T10:05:00Z',
+        messages: [],
+      },
+    ];
+    global.fetch.mockResolvedValue(jsonResponse(sessions));
+    setAuthHeaderProvider(async () => ({ Authorization: 'Bearer token-123' }));
+
+    await expect(getConciergeSessions()).resolves.toEqual(sessions);
+    expect(global.fetch).toHaveBeenCalledWith('/api/Concierge/sessions', {
+      headers: { Authorization: 'Bearer token-123' },
+    });
+  });
+
+  it('parses session, delta, citations and done events from the SSE stream', async () => {
+    const citation = {
+      propertyId: 3,
+      propertyName: 'Harbour Loft',
+      policyType: 'Cancellation',
+      excerpt: 'Free cancellation up to 48 hours before check-in.',
+    };
+    global.fetch.mockResolvedValue(
+      streamResponse(
+        'data: {"type":"session","sessionId":7}\n\n',
+        'data: {"type":"delta","delta":"Harbour Loft "}\n\n' +
+          'data: {"type":"delta","delta":"allows free cancellation."}\n\n',
+        `data: ${JSON.stringify({ type: 'citations', citations: [citation] })}\n\n`,
+        'data: {"type":"done","sessionId":7}\n\n',
+      ),
+    );
+    const events = [];
+
+    await streamConciergeChat(null, 'Cancellation policy for Harbour Loft?', (event) =>
+      events.push(event),
+    );
+
+    expect(events).toEqual([
+      { type: 'session', sessionId: 7 },
+      { type: 'delta', delta: 'Harbour Loft ' },
+      { type: 'delta', delta: 'allows free cancellation.' },
+      { type: 'citations', citations: [citation] },
+      { type: 'done', sessionId: 7 },
+    ]);
+    expect(global.fetch).toHaveBeenCalledWith(
+      '/api/Concierge/chat',
+      expect.objectContaining({
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
+        body: JSON.stringify({ sessionId: null, message: 'Cancellation policy for Harbour Loft?' }),
+      }),
+    );
+  });
+
+  it('emits an event that arrives without a trailing blank line', async () => {
+    global.fetch.mockResolvedValue(streamResponse('data: {"type":"delta","delta":"Hi"}'));
+
+    const deltas = [];
+    await streamConciergeChat(4, 'Hello', (event) => deltas.push(event.delta));
+
+    expect(deltas).toEqual(['Hi']);
+    expect(global.fetch).toHaveBeenCalledWith(
+      '/api/Concierge/chat',
+      expect.objectContaining({ body: JSON.stringify({ sessionId: 4, message: 'Hello' }) }),
+    );
+  });
+
+  it('skips malformed SSE frames without dropping the rest of the stream', async () => {
+    global.fetch.mockResolvedValue(
+      streamResponse('data: not-json\n\n', 'data: {"type":"blocked","error":"Blocked"}\n\n'),
+    );
+    const events = [];
+
+    await streamConciergeChat(null, 'Something unsafe', (event) => events.push(event));
+
+    expect(events).toEqual([{ type: 'blocked', error: 'Blocked' }]);
+  });
+
+  it('throws a clean error when the concierge stream is rejected', async () => {
+    global.fetch.mockResolvedValue(errorResponse({}, 401));
+
+    await expect(streamConciergeChat(null, 'Hello', () => undefined)).rejects.toThrow(
+      'Please sign in to continue.',
+    );
+  });
+
+  it('reports an unreachable API from the concierge stream', async () => {
+    global.fetch.mockRejectedValue(new TypeError('Failed to fetch'));
+
+    await expect(streamConciergeChat(null, 'Hello', () => undefined)).rejects.toThrow(
       'Could not reach RichStay. Check your connection and try again.',
     );
   });

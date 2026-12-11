@@ -1,13 +1,20 @@
 import { Link, NavLink } from 'react-router-dom';
-import { focusRing } from './ui';
+import { devRoles, useAuth } from '../auth/AuthContext';
+import { focusRing, primaryButtonClass, secondaryButtonClass } from './ui';
 
-const links = [
+const baseLinks = [
   { to: '/', label: 'Browse Stays', end: true },
   { to: '/my-bookings', label: 'My Bookings', end: false },
-  { to: '/host', label: 'Host Dashboard', end: false },
 ];
 
+const hostLink = { to: '/host', label: 'Host Dashboard', end: false };
+
 export function NavMenu() {
+  const { authMode, isAuthenticated, user, isHostOrAdmin, signIn, signOut, devRole, setDevRole } =
+    useAuth();
+
+  const links = isHostOrAdmin ? [...baseLinks, hostLink] : baseLinks;
+
   return (
     <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/90 backdrop-blur">
       <div className="mx-auto flex h-16 max-w-6xl items-center gap-4 px-4 sm:gap-8">
@@ -40,10 +47,67 @@ export function NavMenu() {
           ))}
         </nav>
 
-        <span className="hidden shrink-0 items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-medium text-slate-600 sm:inline-flex">
-          <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-slate-400" />
-          Demo Guest
-        </span>
+        {authMode === 'DevDemo' ? (
+          <div
+            role="group"
+            aria-label="Demo role"
+            className="flex shrink-0 items-center gap-1 rounded-full border border-slate-200 bg-slate-50 p-1"
+          >
+            <span className="hidden pl-2 pr-1 text-xs font-medium text-slate-500 sm:inline">
+              Role
+            </span>
+            {devRoles.map((role) => (
+              <button
+                key={role}
+                type="button"
+                onClick={() => setDevRole(role)}
+                aria-pressed={devRole === role}
+                className={`rounded-full px-2.5 py-1 text-xs font-semibold transition ${focusRing} ${
+                  devRole === role
+                    ? 'bg-slate-900 text-white'
+                    : 'text-slate-600 hover:bg-white hover:text-slate-900'
+                }`}
+              >
+                {role}
+              </button>
+            ))}
+          </div>
+        ) : isAuthenticated ? (
+          <div className="flex shrink-0 items-center gap-2">
+            <span className="hidden text-sm font-medium text-slate-700 sm:inline">
+              {user?.name}
+            </span>
+            <span className="hidden items-center gap-1 md:flex">
+              {user?.roles.map((role) => (
+                <span
+                  key={role}
+                  className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700 ring-1 ring-inset ring-slate-200"
+                >
+                  {role}
+                </span>
+              ))}
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                void signOut();
+              }}
+              className={secondaryButtonClass}
+            >
+              Sign out
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => {
+              void signIn();
+            }}
+            className={`shrink-0 ${primaryButtonClass}`}
+          >
+            Sign in with Microsoft
+          </button>
+        )}
       </div>
     </header>
   );
