@@ -1,4 +1,5 @@
 ﻿using RichStay.Application.Common.Interfaces;
+using RichStay.Infrastructure.AI;
 using RichStay.Infrastructure.Data;
 using RichStay.Infrastructure.Data.Interceptors;
 using RichStay.Infrastructure.Identity;
@@ -39,6 +40,8 @@ public static class DependencyInjection
 
         builder.Services.AddSingleton(TimeProvider.System);
         builder.Services.AddTransient<IIdentityService, IdentityService>();
+
+        builder.Services.AddRichStayAiServices(builder.Configuration);
 
         builder.AddRichStayAuthenticationAndAuthorization();
     }
