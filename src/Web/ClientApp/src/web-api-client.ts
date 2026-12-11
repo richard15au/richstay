@@ -10,6 +10,486 @@
 
 import followIfLoginRedirect from './components/api-authorization/followIfLoginRedirect';
 
+export class BookingsClient {
+    private http: { fetch(url: RequestInfo, init?: RequestInit): Promise<Response> };
+    private baseUrl: string;
+    protected jsonParseReviver: ((key: string, value: any) => any) | undefined = undefined;
+
+    constructor(baseUrl?: string, http?: { fetch(url: RequestInfo, init?: RequestInit): Promise<Response> }) {
+        this.http = http ? http : window as any;
+        this.baseUrl = baseUrl !== undefined && baseUrl !== null ? baseUrl : "";
+    }
+
+    getAllBookings(): Promise<BookingDto[]> {
+        let url_ = this.baseUrl + "/api/Bookings";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: RequestInit = {
+            method: "GET",
+            headers: {
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processGetAllBookings(_response);
+        });
+    }
+
+    protected processGetAllBookings(response: Response): Promise<BookingDto[]> {
+        followIfLoginRedirect(response);
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            let resultData200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            if (Array.isArray(resultData200)) {
+                result200 = [] as any;
+                for (let item of resultData200)
+                    result200!.push(BookingDto.fromJS(item));
+            }
+            else {
+                result200 = <any>null;
+            }
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<BookingDto[]>(null as any);
+    }
+
+    createBooking(command: CreateBookingCommand): Promise<BookingDto> {
+        let url_ = this.baseUrl + "/api/Bookings";
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(command);
+
+        let options_: RequestInit = {
+            body: content_,
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processCreateBooking(_response);
+        });
+    }
+
+    protected processCreateBooking(response: Response): Promise<BookingDto> {
+        followIfLoginRedirect(response);
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 201) {
+            return response.text().then((_responseText) => {
+            let result201: any = null;
+            let resultData201 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result201 = BookingDto.fromJS(resultData201);
+            return result201;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<BookingDto>(null as any);
+    }
+
+    getMyBookings(): Promise<BookingDto[]> {
+        let url_ = this.baseUrl + "/api/Bookings/mine";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: RequestInit = {
+            method: "GET",
+            headers: {
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processGetMyBookings(_response);
+        });
+    }
+
+    protected processGetMyBookings(response: Response): Promise<BookingDto[]> {
+        followIfLoginRedirect(response);
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            let resultData200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            if (Array.isArray(resultData200)) {
+                result200 = [] as any;
+                for (let item of resultData200)
+                    result200!.push(BookingDto.fromJS(item));
+            }
+            else {
+                result200 = <any>null;
+            }
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<BookingDto[]>(null as any);
+    }
+
+    getBookingByRef(bookingRef: string): Promise<BookingDto> {
+        let url_ = this.baseUrl + "/api/Bookings/ref/{bookingRef}";
+        if (bookingRef === undefined || bookingRef === null)
+            throw new Error("The parameter 'bookingRef' must be defined.");
+        url_ = url_.replace("{bookingRef}", encodeURIComponent("" + bookingRef));
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: RequestInit = {
+            method: "GET",
+            headers: {
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processGetBookingByRef(_response);
+        });
+    }
+
+    protected processGetBookingByRef(response: Response): Promise<BookingDto> {
+        followIfLoginRedirect(response);
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            let resultData200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result200 = BookingDto.fromJS(resultData200);
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<BookingDto>(null as any);
+    }
+
+    cancelBooking(id: number): Promise<void> {
+        let url_ = this.baseUrl + "/api/Bookings/{id}/cancel";
+        if (id === undefined || id === null)
+            throw new Error("The parameter 'id' must be defined.");
+        url_ = url_.replace("{id}", encodeURIComponent("" + id));
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: RequestInit = {
+            method: "POST",
+            headers: {
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processCancelBooking(_response);
+        });
+    }
+
+    protected processCancelBooking(response: Response): Promise<void> {
+        followIfLoginRedirect(response);
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 204) {
+            return response.text().then((_responseText) => {
+            return;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<void>(null as any);
+    }
+}
+
+export class GuestRequestsClient {
+    private http: { fetch(url: RequestInfo, init?: RequestInit): Promise<Response> };
+    private baseUrl: string;
+    protected jsonParseReviver: ((key: string, value: any) => any) | undefined = undefined;
+
+    constructor(baseUrl?: string, http?: { fetch(url: RequestInfo, init?: RequestInit): Promise<Response> }) {
+        this.http = http ? http : window as any;
+        this.baseUrl = baseUrl !== undefined && baseUrl !== null ? baseUrl : "";
+    }
+
+    getGuestRequests(bookingId: number | null | undefined): Promise<GuestRequestDto[]> {
+        let url_ = this.baseUrl + "/api/GuestRequests?";
+        if (bookingId !== undefined && bookingId !== null)
+            url_ += "BookingId=" + encodeURIComponent("" + bookingId) + "&";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: RequestInit = {
+            method: "GET",
+            headers: {
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processGetGuestRequests(_response);
+        });
+    }
+
+    protected processGetGuestRequests(response: Response): Promise<GuestRequestDto[]> {
+        followIfLoginRedirect(response);
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            let resultData200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            if (Array.isArray(resultData200)) {
+                result200 = [] as any;
+                for (let item of resultData200)
+                    result200!.push(GuestRequestDto.fromJS(item));
+            }
+            else {
+                result200 = <any>null;
+            }
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<GuestRequestDto[]>(null as any);
+    }
+
+    createGuestRequest(command: CreateGuestRequestCommand): Promise<number> {
+        let url_ = this.baseUrl + "/api/GuestRequests";
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(command);
+
+        let options_: RequestInit = {
+            body: content_,
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processCreateGuestRequest(_response);
+        });
+    }
+
+    protected processCreateGuestRequest(response: Response): Promise<number> {
+        followIfLoginRedirect(response);
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 201) {
+            return response.text().then((_responseText) => {
+            let result201: any = null;
+            let resultData201 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+                result201 = resultData201 !== undefined ? resultData201 : <any>null;
+    
+            return result201;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<number>(null as any);
+    }
+
+    updateGuestRequestStatus(id: number, command: UpdateGuestRequestStatusCommand): Promise<void> {
+        let url_ = this.baseUrl + "/api/GuestRequests/{id}";
+        if (id === undefined || id === null)
+            throw new Error("The parameter 'id' must be defined.");
+        url_ = url_.replace("{id}", encodeURIComponent("" + id));
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(command);
+
+        let options_: RequestInit = {
+            body: content_,
+            method: "PUT",
+            headers: {
+                "Content-Type": "application/json",
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processUpdateGuestRequestStatus(_response);
+        });
+    }
+
+    protected processUpdateGuestRequestStatus(response: Response): Promise<void> {
+        followIfLoginRedirect(response);
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 204) {
+            return response.text().then((_responseText) => {
+            return;
+            });
+        } else if (status === 400) {
+            return response.text().then((_responseText) => {
+            return throwException("A server side error occurred.", status, _responseText, _headers);
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<void>(null as any);
+    }
+}
+
+export class PropertiesClient {
+    private http: { fetch(url: RequestInfo, init?: RequestInit): Promise<Response> };
+    private baseUrl: string;
+    protected jsonParseReviver: ((key: string, value: any) => any) | undefined = undefined;
+
+    constructor(baseUrl?: string, http?: { fetch(url: RequestInfo, init?: RequestInit): Promise<Response> }) {
+        this.http = http ? http : window as any;
+        this.baseUrl = baseUrl !== undefined && baseUrl !== null ? baseUrl : "";
+    }
+
+    getProperties(location: string | null | undefined, maxPrice: number | null | undefined, minGuests: number | null | undefined): Promise<PropertyDto[]> {
+        let url_ = this.baseUrl + "/api/Properties?";
+        if (location !== undefined && location !== null)
+            url_ += "Location=" + encodeURIComponent("" + location) + "&";
+        if (maxPrice !== undefined && maxPrice !== null)
+            url_ += "MaxPrice=" + encodeURIComponent("" + maxPrice) + "&";
+        if (minGuests !== undefined && minGuests !== null)
+            url_ += "MinGuests=" + encodeURIComponent("" + minGuests) + "&";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: RequestInit = {
+            method: "GET",
+            headers: {
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processGetProperties(_response);
+        });
+    }
+
+    protected processGetProperties(response: Response): Promise<PropertyDto[]> {
+        followIfLoginRedirect(response);
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            let resultData200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            if (Array.isArray(resultData200)) {
+                result200 = [] as any;
+                for (let item of resultData200)
+                    result200!.push(PropertyDto.fromJS(item));
+            }
+            else {
+                result200 = <any>null;
+            }
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<PropertyDto[]>(null as any);
+    }
+
+    createProperty(command: CreatePropertyCommand): Promise<number> {
+        let url_ = this.baseUrl + "/api/Properties";
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(command);
+
+        let options_: RequestInit = {
+            body: content_,
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processCreateProperty(_response);
+        });
+    }
+
+    protected processCreateProperty(response: Response): Promise<number> {
+        followIfLoginRedirect(response);
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 201) {
+            return response.text().then((_responseText) => {
+            let result201: any = null;
+            let resultData201 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+                result201 = resultData201 !== undefined ? resultData201 : <any>null;
+    
+            return result201;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<number>(null as any);
+    }
+
+    getPropertyById(id: number): Promise<PropertyDto> {
+        let url_ = this.baseUrl + "/api/Properties/{id}";
+        if (id === undefined || id === null)
+            throw new Error("The parameter 'id' must be defined.");
+        url_ = url_.replace("{id}", encodeURIComponent("" + id));
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: RequestInit = {
+            method: "GET",
+            headers: {
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processGetPropertyById(_response);
+        });
+    }
+
+    protected processGetPropertyById(response: Response): Promise<PropertyDto> {
+        followIfLoginRedirect(response);
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            let resultData200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result200 = PropertyDto.fromJS(resultData200);
+            return result200;
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<PropertyDto>(null as any);
+    }
+}
+
 export class TodoItemsClient {
     private http: { fetch(url: RequestInfo, init?: RequestInit): Promise<Response> };
     private baseUrl: string;
@@ -439,6 +919,499 @@ export class WeatherForecastsClient {
         }
         return Promise.resolve<WeatherForecast[]>(null as any);
     }
+}
+
+export class BookingDto implements IBookingDto {
+    id?: number;
+    bookingReference?: string;
+    propertyId?: number;
+    propertyName?: string;
+    propertyLocation?: string;
+    propertyImageUrl?: string;
+    guestUserId?: string;
+    guestName?: string;
+    guestEmail?: string;
+    checkInDate?: Date;
+    checkOutDate?: Date;
+    guestsCount?: number;
+    totalPrice?: number;
+    status?: BookingStatus;
+    guestRequestsCount?: number;
+
+    constructor(data?: IBookingDto) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (<any>this)[property] = (<any>data)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.id = _data["id"];
+            this.bookingReference = _data["bookingReference"];
+            this.propertyId = _data["propertyId"];
+            this.propertyName = _data["propertyName"];
+            this.propertyLocation = _data["propertyLocation"];
+            this.propertyImageUrl = _data["propertyImageUrl"];
+            this.guestUserId = _data["guestUserId"];
+            this.guestName = _data["guestName"];
+            this.guestEmail = _data["guestEmail"];
+            this.checkInDate = _data["checkInDate"] ? new Date(_data["checkInDate"].toString()) : <any>undefined;
+            this.checkOutDate = _data["checkOutDate"] ? new Date(_data["checkOutDate"].toString()) : <any>undefined;
+            this.guestsCount = _data["guestsCount"];
+            this.totalPrice = _data["totalPrice"];
+            this.status = _data["status"];
+            this.guestRequestsCount = _data["guestRequestsCount"];
+        }
+    }
+
+    static fromJS(data: any): BookingDto {
+        data = typeof data === 'object' ? data : {};
+        let result = new BookingDto();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["id"] = this.id;
+        data["bookingReference"] = this.bookingReference;
+        data["propertyId"] = this.propertyId;
+        data["propertyName"] = this.propertyName;
+        data["propertyLocation"] = this.propertyLocation;
+        data["propertyImageUrl"] = this.propertyImageUrl;
+        data["guestUserId"] = this.guestUserId;
+        data["guestName"] = this.guestName;
+        data["guestEmail"] = this.guestEmail;
+        data["checkInDate"] = this.checkInDate ? formatDate(this.checkInDate) : <any>undefined;
+        data["checkOutDate"] = this.checkOutDate ? formatDate(this.checkOutDate) : <any>undefined;
+        data["guestsCount"] = this.guestsCount;
+        data["totalPrice"] = this.totalPrice;
+        data["status"] = this.status;
+        data["guestRequestsCount"] = this.guestRequestsCount;
+        return data;
+    }
+}
+
+export interface IBookingDto {
+    id?: number;
+    bookingReference?: string;
+    propertyId?: number;
+    propertyName?: string;
+    propertyLocation?: string;
+    propertyImageUrl?: string;
+    guestUserId?: string;
+    guestName?: string;
+    guestEmail?: string;
+    checkInDate?: Date;
+    checkOutDate?: Date;
+    guestsCount?: number;
+    totalPrice?: number;
+    status?: BookingStatus;
+    guestRequestsCount?: number;
+}
+
+export enum BookingStatus {
+    Pending = 0,
+    Confirmed = 1,
+    Cancelled = 2,
+    Completed = 3,
+}
+
+export class CreateBookingCommand implements ICreateBookingCommand {
+    propertyId?: number;
+    guestName?: string;
+    guestEmail?: string;
+    checkInDate?: Date;
+    checkOutDate?: Date;
+    guestsCount?: number;
+
+    constructor(data?: ICreateBookingCommand) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (<any>this)[property] = (<any>data)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.propertyId = _data["propertyId"];
+            this.guestName = _data["guestName"];
+            this.guestEmail = _data["guestEmail"];
+            this.checkInDate = _data["checkInDate"] ? new Date(_data["checkInDate"].toString()) : <any>undefined;
+            this.checkOutDate = _data["checkOutDate"] ? new Date(_data["checkOutDate"].toString()) : <any>undefined;
+            this.guestsCount = _data["guestsCount"];
+        }
+    }
+
+    static fromJS(data: any): CreateBookingCommand {
+        data = typeof data === 'object' ? data : {};
+        let result = new CreateBookingCommand();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["propertyId"] = this.propertyId;
+        data["guestName"] = this.guestName;
+        data["guestEmail"] = this.guestEmail;
+        data["checkInDate"] = this.checkInDate ? formatDate(this.checkInDate) : <any>undefined;
+        data["checkOutDate"] = this.checkOutDate ? formatDate(this.checkOutDate) : <any>undefined;
+        data["guestsCount"] = this.guestsCount;
+        return data;
+    }
+}
+
+export interface ICreateBookingCommand {
+    propertyId?: number;
+    guestName?: string;
+    guestEmail?: string;
+    checkInDate?: Date;
+    checkOutDate?: Date;
+    guestsCount?: number;
+}
+
+export class GuestRequestDto implements IGuestRequestDto {
+    id?: number;
+    bookingId?: number;
+    bookingReference?: string;
+    propertyName?: string;
+    guestName?: string;
+    requestType?: GuestRequestType;
+    notes?: string;
+    status?: GuestRequestStatus;
+    staffResponse?: string | undefined;
+    created?: Date;
+
+    constructor(data?: IGuestRequestDto) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (<any>this)[property] = (<any>data)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.id = _data["id"];
+            this.bookingId = _data["bookingId"];
+            this.bookingReference = _data["bookingReference"];
+            this.propertyName = _data["propertyName"];
+            this.guestName = _data["guestName"];
+            this.requestType = _data["requestType"];
+            this.notes = _data["notes"];
+            this.status = _data["status"];
+            this.staffResponse = _data["staffResponse"];
+            this.created = _data["created"] ? new Date(_data["created"].toString()) : <any>undefined;
+        }
+    }
+
+    static fromJS(data: any): GuestRequestDto {
+        data = typeof data === 'object' ? data : {};
+        let result = new GuestRequestDto();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["id"] = this.id;
+        data["bookingId"] = this.bookingId;
+        data["bookingReference"] = this.bookingReference;
+        data["propertyName"] = this.propertyName;
+        data["guestName"] = this.guestName;
+        data["requestType"] = this.requestType;
+        data["notes"] = this.notes;
+        data["status"] = this.status;
+        data["staffResponse"] = this.staffResponse;
+        data["created"] = this.created ? this.created.toISOString() : <any>undefined;
+        return data;
+    }
+}
+
+export interface IGuestRequestDto {
+    id?: number;
+    bookingId?: number;
+    bookingReference?: string;
+    propertyName?: string;
+    guestName?: string;
+    requestType?: GuestRequestType;
+    notes?: string;
+    status?: GuestRequestStatus;
+    staffResponse?: string | undefined;
+    created?: Date;
+}
+
+export enum GuestRequestType {
+    LateCheckout = 0,
+    Housekeeping = 1,
+    AirportPickup = 2,
+    Other = 3,
+}
+
+export enum GuestRequestStatus {
+    Open = 0,
+    InProgress = 1,
+    Resolved = 2,
+    Declined = 3,
+}
+
+export class CreateGuestRequestCommand implements ICreateGuestRequestCommand {
+    bookingId?: number;
+    requestType?: GuestRequestType;
+    notes?: string;
+
+    constructor(data?: ICreateGuestRequestCommand) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (<any>this)[property] = (<any>data)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.bookingId = _data["bookingId"];
+            this.requestType = _data["requestType"];
+            this.notes = _data["notes"];
+        }
+    }
+
+    static fromJS(data: any): CreateGuestRequestCommand {
+        data = typeof data === 'object' ? data : {};
+        let result = new CreateGuestRequestCommand();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["bookingId"] = this.bookingId;
+        data["requestType"] = this.requestType;
+        data["notes"] = this.notes;
+        return data;
+    }
+}
+
+export interface ICreateGuestRequestCommand {
+    bookingId?: number;
+    requestType?: GuestRequestType;
+    notes?: string;
+}
+
+export class UpdateGuestRequestStatusCommand implements IUpdateGuestRequestStatusCommand {
+    id?: number;
+    status?: GuestRequestStatus;
+    staffResponse?: string | undefined;
+
+    constructor(data?: IUpdateGuestRequestStatusCommand) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (<any>this)[property] = (<any>data)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.id = _data["id"];
+            this.status = _data["status"];
+            this.staffResponse = _data["staffResponse"];
+        }
+    }
+
+    static fromJS(data: any): UpdateGuestRequestStatusCommand {
+        data = typeof data === 'object' ? data : {};
+        let result = new UpdateGuestRequestStatusCommand();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["id"] = this.id;
+        data["status"] = this.status;
+        data["staffResponse"] = this.staffResponse;
+        return data;
+    }
+}
+
+export interface IUpdateGuestRequestStatusCommand {
+    id?: number;
+    status?: GuestRequestStatus;
+    staffResponse?: string | undefined;
+}
+
+export class PropertyDto implements IPropertyDto {
+    id?: number;
+    name?: string;
+    location?: string;
+    description?: string;
+    pricePerNight?: number;
+    maxGuests?: number;
+    bedrooms?: number;
+    imageUrl?: string;
+    amenities?: string;
+    checkInPolicy?: string;
+    houseRules?: string;
+    cancellationPolicy?: string;
+    hostUserId?: string;
+    isActive?: boolean;
+
+    constructor(data?: IPropertyDto) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (<any>this)[property] = (<any>data)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.id = _data["id"];
+            this.name = _data["name"];
+            this.location = _data["location"];
+            this.description = _data["description"];
+            this.pricePerNight = _data["pricePerNight"];
+            this.maxGuests = _data["maxGuests"];
+            this.bedrooms = _data["bedrooms"];
+            this.imageUrl = _data["imageUrl"];
+            this.amenities = _data["amenities"];
+            this.checkInPolicy = _data["checkInPolicy"];
+            this.houseRules = _data["houseRules"];
+            this.cancellationPolicy = _data["cancellationPolicy"];
+            this.hostUserId = _data["hostUserId"];
+            this.isActive = _data["isActive"];
+        }
+    }
+
+    static fromJS(data: any): PropertyDto {
+        data = typeof data === 'object' ? data : {};
+        let result = new PropertyDto();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["id"] = this.id;
+        data["name"] = this.name;
+        data["location"] = this.location;
+        data["description"] = this.description;
+        data["pricePerNight"] = this.pricePerNight;
+        data["maxGuests"] = this.maxGuests;
+        data["bedrooms"] = this.bedrooms;
+        data["imageUrl"] = this.imageUrl;
+        data["amenities"] = this.amenities;
+        data["checkInPolicy"] = this.checkInPolicy;
+        data["houseRules"] = this.houseRules;
+        data["cancellationPolicy"] = this.cancellationPolicy;
+        data["hostUserId"] = this.hostUserId;
+        data["isActive"] = this.isActive;
+        return data;
+    }
+}
+
+export interface IPropertyDto {
+    id?: number;
+    name?: string;
+    location?: string;
+    description?: string;
+    pricePerNight?: number;
+    maxGuests?: number;
+    bedrooms?: number;
+    imageUrl?: string;
+    amenities?: string;
+    checkInPolicy?: string;
+    houseRules?: string;
+    cancellationPolicy?: string;
+    hostUserId?: string;
+    isActive?: boolean;
+}
+
+export class CreatePropertyCommand implements ICreatePropertyCommand {
+    name?: string;
+    location?: string;
+    description?: string;
+    pricePerNight?: number;
+    maxGuests?: number;
+    bedrooms?: number;
+    imageUrl?: string;
+    amenities?: string;
+    checkInPolicy?: string;
+    houseRules?: string;
+    cancellationPolicy?: string;
+
+    constructor(data?: ICreatePropertyCommand) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (<any>this)[property] = (<any>data)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.name = _data["name"];
+            this.location = _data["location"];
+            this.description = _data["description"];
+            this.pricePerNight = _data["pricePerNight"];
+            this.maxGuests = _data["maxGuests"];
+            this.bedrooms = _data["bedrooms"];
+            this.imageUrl = _data["imageUrl"];
+            this.amenities = _data["amenities"];
+            this.checkInPolicy = _data["checkInPolicy"];
+            this.houseRules = _data["houseRules"];
+            this.cancellationPolicy = _data["cancellationPolicy"];
+        }
+    }
+
+    static fromJS(data: any): CreatePropertyCommand {
+        data = typeof data === 'object' ? data : {};
+        let result = new CreatePropertyCommand();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["name"] = this.name;
+        data["location"] = this.location;
+        data["description"] = this.description;
+        data["pricePerNight"] = this.pricePerNight;
+        data["maxGuests"] = this.maxGuests;
+        data["bedrooms"] = this.bedrooms;
+        data["imageUrl"] = this.imageUrl;
+        data["amenities"] = this.amenities;
+        data["checkInPolicy"] = this.checkInPolicy;
+        data["houseRules"] = this.houseRules;
+        data["cancellationPolicy"] = this.cancellationPolicy;
+        return data;
+    }
+}
+
+export interface ICreatePropertyCommand {
+    name?: string;
+    location?: string;
+    description?: string;
+    pricePerNight?: number;
+    maxGuests?: number;
+    bedrooms?: number;
+    imageUrl?: string;
+    amenities?: string;
+    checkInPolicy?: string;
+    houseRules?: string;
+    cancellationPolicy?: string;
 }
 
 export class PaginatedListOfTodoItemBriefDto implements IPaginatedListOfTodoItemBriefDto {
@@ -1022,6 +1995,12 @@ export interface IWeatherForecast {
     temperatureC?: number;
     temperatureF?: number;
     summary?: string;
+}
+
+function formatDate(d: Date) {
+    return d.getFullYear() + '-' + 
+        (d.getMonth() < 9 ? ('0' + (d.getMonth()+1)) : (d.getMonth()+1)) + '-' +
+        (d.getDate() < 10 ? ('0' + d.getDate()) : d.getDate());
 }
 
 export class SwaggerException extends Error {

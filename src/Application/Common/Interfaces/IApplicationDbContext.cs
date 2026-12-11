@@ -8,5 +8,15 @@ public interface IApplicationDbContext
 
     DbSet<TodoItem> TodoItems { get; }
 
+    DbSet<Property> Properties { get; }
+
+    DbSet<Booking> Bookings { get; }
+
+    DbSet<GuestRequest> GuestRequests { get; }
+
+    DbSet<ChatSession> ChatSessions { get; }
+
+    DbSet<ChatMessage> ChatMessages { get; }
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken);
 }
