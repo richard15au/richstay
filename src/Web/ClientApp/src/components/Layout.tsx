@@ -1,4 +1,5 @@
 import { ReactNode } from 'react';
+import { ConciergeWidget } from './ConciergeWidget';
 import { NavMenu } from './NavMenu';
 
 export function Layout({ children }: { children: ReactNode }) {
@@ -11,6 +12,7 @@ export function Layout({ children }: { children: ReactNode }) {
           RichStay demo — stays, bookings and guest requests for a small hospitality team.
         </p>
       </footer>
+      <ConciergeWidget />
     </div>
   );
 }
