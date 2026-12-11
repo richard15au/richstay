@@ -1,19 +1,24 @@
-import { Counter } from "./components/Counter";
-import { FetchData } from "./components/FetchData";
-import { Home } from "./components/Home";
+import { BrowseStaysPage } from './pages/BrowseStaysPage';
+import { HostDashboardPage } from './pages/HostDashboardPage';
+import { MyBookingsPage } from './pages/MyBookingsPage';
+import { PropertyDetailsPage } from './pages/PropertyDetailsPage';
 
 const AppRoutes = [
   {
     index: true,
-    element: <Home />
+    element: <BrowseStaysPage />
   },
   {
-    path: '/counter',
-    element: <Counter />
+    path: '/stays/:id',
+    element: <PropertyDetailsPage />
   },
   {
-    path: '/fetch-data',
-    element: <FetchData />
+    path: '/my-bookings',
+    element: <MyBookingsPage />
+  },
+  {
+    path: '/host',
+    element: <HostDashboardPage />
   }
 ];
 

@@ -1,0 +1,251 @@
+const apiBase = '/api';
+
+export interface PropertyDto {
+  id: number;
+  name: string;
+  location: string;
+  description: string;
+  pricePerNight: number;
+  maxGuests: number;
+  bedrooms: number;
+  imageUrl: string;
+  amenities: string;
+  checkInPolicy: string;
+  houseRules: string;
+  cancellationPolicy: string;
+  hostUserId: string;
+  isActive: boolean;
+}
+
+export interface BookingDto {
+  id: number;
+  bookingReference: string;
+  propertyId: number;
+  propertyName: string;
+  propertyLocation: string;
+  propertyImageUrl: string;
+  guestUserId: string;
+  guestName: string;
+  guestEmail: string;
+  checkInDate: string;
+  checkOutDate: string;
+  guestsCount: number;
+  totalPrice: number;
+  status: BookingStatus;
+  guestRequestsCount: number;
+}
+
+export interface GuestRequestDto {
+  id: number;
+  bookingId: number;
+  bookingReference: string;
+  propertyName: string;
+  guestName: string;
+  requestType: GuestRequestType;
+  notes: string;
+  status: GuestRequestStatus;
+  staffResponse: string | null;
+  created: string;
+}
+
+export enum BookingStatus {
+  Pending = 0,
+  Confirmed = 1,
+  Cancelled = 2,
+  Completed = 3,
+}
+
+export enum GuestRequestType {
+  LateCheckout = 0,
+  Housekeeping = 1,
+  AirportPickup = 2,
+  Other = 3,
+}
+
+export enum GuestRequestStatus {
+  Open = 0,
+  InProgress = 1,
+  Resolved = 2,
+  Declined = 3,
+}
+
+export const bookingStatusLabels: Record<BookingStatus, string> = {
+  [BookingStatus.Pending]: 'Pending',
+  [BookingStatus.Confirmed]: 'Confirmed',
+  [BookingStatus.Cancelled]: 'Cancelled',
+  [BookingStatus.Completed]: 'Completed',
+};
+
+export const guestRequestTypeLabels: Record<GuestRequestType, string> = {
+  [GuestRequestType.LateCheckout]: 'Late checkout',
+  [GuestRequestType.Housekeeping]: 'Housekeeping',
+  [GuestRequestType.AirportPickup]: 'Airport pickup',
+  [GuestRequestType.Other]: 'Other',
+};
+
+export const guestRequestStatusLabels: Record<GuestRequestStatus, string> = {
+  [GuestRequestStatus.Open]: 'Open',
+  [GuestRequestStatus.InProgress]: 'In progress',
+  [GuestRequestStatus.Resolved]: 'Resolved',
+  [GuestRequestStatus.Declined]: 'Declined',
+};
+
+export const guestRequestTypes: GuestRequestType[] = [
+  GuestRequestType.LateCheckout,
+  GuestRequestType.Housekeeping,
+  GuestRequestType.AirportPickup,
+  GuestRequestType.Other,
+];
+
+export const guestRequestStatuses: GuestRequestStatus[] = [
+  GuestRequestStatus.Open,
+  GuestRequestStatus.InProgress,
+  GuestRequestStatus.Resolved,
+  GuestRequestStatus.Declined,
+];
+
+export interface PropertyFilters {
+  location?: string;
+  maxPrice?: number;
+  minGuests?: number;
+}
+
+export interface CreatePropertyRequest {
+  name: string;
+  location: string;
+  description: string;
+  pricePerNight: number;
+  maxGuests: number;
+  bedrooms: number;
+  imageUrl: string;
+  amenities: string;
+  checkInPolicy: string;
+  houseRules: string;
+  cancellationPolicy: string;
+}
+
+export interface CreateBookingRequest {
+  propertyId: number;
+  guestName: string;
+  guestEmail: string;
+  checkInDate: string;
+  checkOutDate: string;
+  guestsCount: number;
+}
+
+export interface CreateGuestRequestRequest {
+  bookingId: number;
+  requestType: GuestRequestType;
+  notes: string;
+}
+
+export interface UpdateGuestRequestRequest {
+  id: number;
+  status: GuestRequestStatus;
+  staffResponse: string | null;
+}
+
+interface ProblemDetails {
+  title?: string;
+  detail?: string;
+  errors?: Record<string, string[]>;
+}
+
+async function send<T>(path: string, init?: RequestInit): Promise<T> {
+  let response: Response;
+
+  try {
+    response = await fetch(`${apiBase}${path}`, init);
+  } catch {
+    throw new Error('Could not reach RichStay. Check your connection and try again.');
+  }
+
+  if (!response.ok) {
+    throw new Error(await readErrorMessage(response));
+  }
+
+  return (response.status === 204 ? undefined : await response.json()) as T;
+}
+
+function sendJson<T>(path: string, method: 'POST' | 'PUT', body: unknown): Promise<T> {
+  return send<T>(path, {
+    method,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+}
+
+async function readErrorMessage(response: Response): Promise<string> {
+  const fallback = `Something went wrong (HTTP ${response.status}). Please try again.`;
+
+  try {
+    const problem = (await response.json()) as ProblemDetails;
+    const validationMessages = problem.errors ? Object.values(problem.errors).flat() : [];
+
+    if (validationMessages.length > 0) {
+      return validationMessages.join(' ');
+    }
+
+    return problem.detail ?? problem.title ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+export function getProperties(filters: PropertyFilters = {}): Promise<PropertyDto[]> {
+  const query = new URLSearchParams();
+
+  if (filters.location) {
+    query.set('location', filters.location);
+  }
+
+  if (filters.maxPrice !== undefined) {
+    query.set('maxPrice', String(filters.maxPrice));
+  }
+
+  if (filters.minGuests !== undefined) {
+    query.set('minGuests', String(filters.minGuests));
+  }
+
+  const queryString = query.toString();
+
+  return send<PropertyDto[]>(`/Properties${queryString ? `?${queryString}` : ''}`);
+}
+
+export function getProperty(id: number): Promise<PropertyDto> {
+  return send<PropertyDto>(`/Properties/${id}`);
+}
+
+export function createProperty(request: CreatePropertyRequest): Promise<number> {
+  return sendJson<number>('/Properties', 'POST', request);
+}
+
+export function getBookings(): Promise<BookingDto[]> {
+  return send<BookingDto[]>('/Bookings');
+}
+
+export function getMyBookings(): Promise<BookingDto[]> {
+  return send<BookingDto[]>('/Bookings/mine');
+}
+
+export function createBooking(request: CreateBookingRequest): Promise<BookingDto> {
+  return sendJson<BookingDto>('/Bookings', 'POST', request);
+}
+
+export function cancelBooking(id: number): Promise<void> {
+  return send<void>(`/Bookings/${id}/cancel`, { method: 'POST' });
+}
+
+export function getGuestRequests(bookingId?: number): Promise<GuestRequestDto[]> {
+  const queryString = bookingId !== undefined ? `?bookingId=${bookingId}` : '';
+
+  return send<GuestRequestDto[]>(`/GuestRequests${queryString}`);
+}
+
+export function createGuestRequest(request: CreateGuestRequestRequest): Promise<number> {
+  return sendJson<number>('/GuestRequests', 'POST', request);
+}
+
+export function updateGuestRequest(id: number, request: UpdateGuestRequestRequest): Promise<void> {
+  return sendJson<void>(`/GuestRequests/${id}`, 'PUT', request);
+}
