@@ -38,7 +38,7 @@ public static class EntraAuthenticationExtensions
                 policy.RequireRole(Roles.Administrator, Roles.Admin));
 
             options.AddPolicy(Policies.RequireGuestOrHigher, policy =>
-                policy.RequireRole(Roles.Guest, Roles.Host, Roles.Admin, Roles.Administrator));
+                policy.RequireAuthenticatedUser());
 
             options.AddPolicy(Policies.RequireHostOrAdmin, policy =>
                 policy.RequireRole(Roles.Host, Roles.Admin, Roles.Administrator));
