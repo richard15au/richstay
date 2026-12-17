@@ -7,6 +7,28 @@
 
 ---
 
+## Screenshots
+
+### Browse Stays & Property Booking
+![RichStay Browse Stays](docs/screenshots/browse-stays.jpg)
+
+![RichStay Property Details and Booking](docs/screenshots/property-booking.png)
+
+### Keyless Azure AI Concierge (`gpt-4.1-mini` + RAG Policy Citations)
+![RichStay AI Concierge with RAG Citations](docs/screenshots/ai-concierge.jpg)
+
+### Microsoft Entra External ID (Self-Service Sign-Up & App Roles RBAC)
+![Microsoft Entra External ID Sign-Up](docs/screenshots/entra-signup.png)
+
+![Microsoft Entra ID App Roles](docs/screenshots/entra-app-roles.png)
+
+### Azure Cloud Deployment (`rg-richstay` & Azure Container Apps)
+![Azure Resource Group rg-richstay](docs/screenshots/azure-resource-group.png)
+
+![Azure Container App Revisions](docs/screenshots/azure-container-app.png)
+
+---
+
 ## Architecture
 
 ```mermaid
