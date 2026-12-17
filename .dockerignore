@@ -1,0 +1,14 @@
+.git
+.agents
+.worktrees
+artifacts
+**/bin
+**/obj
+src/Web/ClientApp/node_modules
+src/Web/ClientApp/build
+tests
+vault
+*.log
+.env
+.env.*
+!src/Web/ClientApp/.env.example
