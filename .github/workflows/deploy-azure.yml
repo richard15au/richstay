@@ -80,13 +80,17 @@ jobs:
             REACT_APP_ENTRA_REDIRECT_URI=${{ vars.REACT_APP_ENTRA_REDIRECT_URI }}
 
       - name: Azure Login
-        if: ${{ secrets.AZURE_CREDENTIALS != '' }}
+        env:
+          HAS_AZURE_CREDS: ${{ secrets.AZURE_CREDENTIALS != '' }}
+        if: env.HAS_AZURE_CREDS == 'true'
         uses: azure/login@v2
         with:
           creds: ${{ secrets.AZURE_CREDENTIALS }}
 
       - name: Update Azure Container App
-        if: ${{ secrets.AZURE_CREDENTIALS != '' }}
+        env:
+          HAS_AZURE_CREDS: ${{ secrets.AZURE_CREDENTIALS != '' }}
+        if: env.HAS_AZURE_CREDS == 'true'
         run: |
           az containerapp update \
             --name "${{ env.CONTAINER_APP_NAME }}" \
