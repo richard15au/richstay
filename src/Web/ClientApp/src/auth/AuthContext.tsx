@@ -130,9 +130,17 @@ function DevDemoAuthProvider({ children }: { children: ReactNode }) {
 }
 
 function EntraAuthProvider({ children }: { children: ReactNode }) {
-  const { instance, inProgress } = useMsal();
-  const account = useAccount();
-  const roles = account?.idTokenClaims?.roles ?? [];
+  const { instance, accounts, inProgress } = useMsal();
+  const activeAccount = useAccount(instance.getActiveAccount() ?? accounts[0] ?? undefined);
+  const account = activeAccount ?? accounts[0] ?? null;
+
+  useEffect(() => {
+    if (account && !instance.getActiveAccount()) {
+      instance.setActiveAccount(account);
+    }
+  }, [instance, account]);
+
+  const roles = (account?.idTokenClaims?.roles as string[] | undefined) ?? [];
   const user: AuthUser | null = account
     ? {
         userId: account.localAccountId,
@@ -151,9 +159,9 @@ function EntraAuthProvider({ children }: { children: ReactNode }) {
 
         return { Authorization: `Bearer ${result.accessToken}` };
       } catch {
-        const result = await instance.acquireTokenPopup({ scopes: apiScopes, account });
+        await instance.acquireTokenRedirect({ scopes: apiScopes, account });
 
-        return { Authorization: `Bearer ${result.accessToken}` };
+        return {};
       }
     });
 
@@ -172,10 +180,12 @@ function EntraAuthProvider({ children }: { children: ReactNode }) {
         hasRole,
         isHostOrAdmin: hasRole('Host') || hasRole('Admin'),
         signIn: async () => {
-          await instance.loginPopup({ scopes: apiScopes });
+          await instance.initialize();
+          await instance.loginRedirect({ scopes: apiScopes });
         },
         signOut: async () => {
-          await instance.logoutPopup({ account: account ?? undefined });
+          await instance.initialize();
+          await instance.logoutRedirect({ account: account ?? undefined });
         },
         devRole: 'Guest',
         setDevRole: () => undefined,
@@ -187,8 +197,44 @@ function EntraAuthProvider({ children }: { children: ReactNode }) {
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const [msalReady, setMsalReady] = useState(!msalInstance);
+
+  useEffect(() => {
+    if (!msalInstance) return;
+
+    let cancelled = false;
+
+    msalInstance
+      .initialize()
+      .then(() => msalInstance.handleRedirectPromise())
+      .then((response) => {
+        if (response?.account) {
+          msalInstance.setActiveAccount(response.account);
+        } else {
+          const allAccounts = msalInstance.getAllAccounts();
+          if (allAccounts.length > 0) {
+            msalInstance.setActiveAccount(allAccounts[0]);
+          }
+        }
+      })
+      .catch((err) => {
+        console.error('MSAL initialization error:', err);
+      })
+      .finally(() => {
+        if (!cancelled) setMsalReady(true);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   if (!msalInstance) {
     return <DevDemoAuthProvider>{children}</DevDemoAuthProvider>;
+  }
+
+  if (!msalReady) {
+    return null;
   }
 
   return (
