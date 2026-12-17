@@ -142,11 +142,26 @@ function EntraAuthProvider({ children }: { children: ReactNode }) {
 
   const rawRoles = (account?.idTokenClaims?.roles as string[] | undefined) ?? [];
   const roles = account && rawRoles.length === 0 ? ['Guest'] : rawRoles;
+  const claims = account?.idTokenClaims as Record<string, unknown> | undefined;
+  const rawName = account?.name?.trim() ?? '';
+  const claimFullName = [claims?.given_name, claims?.family_name]
+    .filter((part): part is string => typeof part === 'string' && part.trim().length > 0)
+    .join(' ');
+  const claimEmail =
+    (typeof claims?.email === 'string' && claims.email.trim()) ||
+    (typeof claims?.preferred_username === 'string' && claims.preferred_username.trim()) ||
+    account?.username ||
+    '';
+  const displayName =
+    rawName && rawName.toLowerCase() !== 'unknown'
+      ? rawName
+      : claimFullName || claimEmail || 'Guest';
+
   const user: AuthUser | null = account
     ? {
         userId: account.localAccountId,
-        name: account.name ?? account.username,
-        email: account.username,
+        name: displayName,
+        email: claimEmail,
         roles,
       }
     : null;
