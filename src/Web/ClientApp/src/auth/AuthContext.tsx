@@ -140,7 +140,8 @@ function EntraAuthProvider({ children }: { children: ReactNode }) {
     }
   }, [instance, account]);
 
-  const roles = (account?.idTokenClaims?.roles as string[] | undefined) ?? [];
+  const rawRoles = (account?.idTokenClaims?.roles as string[] | undefined) ?? [];
+  const roles = account && rawRoles.length === 0 ? ['Guest'] : rawRoles;
   const user: AuthUser | null = account
     ? {
         userId: account.localAccountId,
