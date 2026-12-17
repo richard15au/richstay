@@ -1,0 +1,94 @@
+name: Build, Test, and Deploy RichStay to Azure
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  AZURE_RESOURCE_GROUP: rg-richstay
+  ACR_NAME: richstay15auacr
+  CONTAINER_APP_NAME: richstay-app
+
+jobs:
+  test:
+    name: Test (.NET 9 & React)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET 9
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "9.0.x"
+
+      - name: Build & Run .NET Unit Tests
+        run: |
+          dotnet build -p:SkipNSwag=True -c Release
+          dotnet test tests/Domain.UnitTests --no-build -c Release
+          dotnet test tests/Application.UnitTests --no-build -c Release
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: src/Web/ClientApp/package-lock.json
+
+      - name: Run React Tests & Lint
+        working-directory: src/Web/ClientApp
+        run: |
+          npm ci
+          npm test
+          npm run lint
+
+  deploy:
+    name: Build & Deploy to Azure Container Apps
+    needs: test
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Login to Azure Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.ACR_NAME }}.azurecr.io
+          username: ${{ secrets.ACR_USERNAME }}
+          password: ${{ secrets.ACR_PASSWORD }}
+
+      - name: Build & Push Docker Image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ${{ env.ACR_NAME }}.azurecr.io/richstay:${{ github.sha }}
+            ${{ env.ACR_NAME }}.azurecr.io/richstay:latest
+          build-args: |
+            REACT_APP_ENTRA_CLIENT_ID=${{ vars.REACT_APP_ENTRA_CLIENT_ID }}
+            REACT_APP_ENTRA_TENANT_ID=${{ vars.REACT_APP_ENTRA_TENANT_ID }}
+            REACT_APP_ENTRA_API_SCOPE=${{ vars.REACT_APP_ENTRA_API_SCOPE }}
+            REACT_APP_ENTRA_REDIRECT_URI=${{ vars.REACT_APP_ENTRA_REDIRECT_URI }}
+
+      - name: Azure Login
+        if: ${{ secrets.AZURE_CREDENTIALS != '' }}
+        uses: azure/login@v2
+        with:
+          creds: ${{ secrets.AZURE_CREDENTIALS }}
+
+      - name: Update Azure Container App
+        if: ${{ secrets.AZURE_CREDENTIALS != '' }}
+        run: |
+          az containerapp update \
+            --name "${{ env.CONTAINER_APP_NAME }}" \
+            --resource-group "${{ env.AZURE_RESOURCE_GROUP }}" \
+            --image "${{ env.ACR_NAME }}.azurecr.io/richstay:${{ github.sha }}"

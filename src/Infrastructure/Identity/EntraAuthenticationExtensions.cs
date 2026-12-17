@@ -23,7 +23,7 @@ public static class EntraAuthenticationExtensions
                 .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
                 .AddMicrosoftIdentityWebApi(builder.Configuration.GetSection("AzureAd"));
         }
-        else if (builder.Environment.IsDevelopment())
+        else if (builder.Environment.IsDevelopment() || builder.Configuration.GetValue<bool>("Auth:AllowDemoAuth"))
         {
             builder.Services
                 .AddAuthentication(DevDemoAuthenticationHandler.SchemeName)
