@@ -1,105 +1,80 @@
-﻿# RichStay — .NET 9 Clean Architecture + Microsoft Entra ID + Keyless Azure AI
+﻿# RichStay
 
-**RichStay** is a full-stack hotel and property stay booking web application built on **C# / .NET 9 Clean Architecture** (`jasontaylordev/CleanArchitecture`), **React + TypeScript + Tailwind CSS**, **PostgreSQL 16 + EF Core 9**, **Microsoft Entra ID** (SSO + App Roles RBAC), and **Keyless Azure AI** (an embedded SSE-streaming AI Concierge powered by `gpt-4.1-mini`, `Microsoft.Extensions.AI` tool calling, RAG policy citations, and Azure AI Content Safety).
+[![Live Demo](https://img.shields.io/badge/Live_Demo-richstay.richv.win-0f172a?style=flat-square&logo=microsoftazure&logoColor=white)](https://richstay.richv.win)
+[![.NET 9](https://img.shields.io/badge/.NET-9.0-512BD4?style=flat-square&logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/)
+[![C#](https://img.shields.io/badge/C%23-Clean_Architecture-239120?style=flat-square&logo=csharp&logoColor=white)](https://learn.microsoft.com/dotnet/csharp/)
+[![React 18](https://img.shields.io/badge/React-18_+_TypeScript-61DAFB?style=flat-square&logo=react&logoColor=0f172a)](https://react.dev/)
+[![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-3.4-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
+[![PostgreSQL 16](https://img.shields.io/badge/PostgreSQL-16_+_EF_Core_9-4169E1?style=flat-square&logo=postgresql&logoColor=white)](https://www.postgresql.org/)
+[![Microsoft Entra ID](https://img.shields.io/badge/Microsoft_Entra_ID-SSO_+_RBAC-0078D4?style=flat-square&logo=microsoft&logoColor=white)](https://www.microsoft.com/security/business/identity-access/microsoft-entra-id)
+[![Azure OpenAI](https://img.shields.io/badge/Azure_OpenAI-gpt--4.1--mini-0089D6?style=flat-square&logo=microsoftazure&logoColor=white)](https://ai.azure.com/)
+[![CI/CD](https://img.shields.io/github/actions/workflow/status/richard15au/richstay/deploy-azure.yml?style=flat-square&label=GitHub_Actions)](https://github.com/richard15au/richstay/actions)
 
-- **Live App (Azure Container Apps):** https://richstay.richv.win
+**RichStay** is a full-stack hotel and property stay booking web application built on **C# / .NET 9 Clean Architecture**, **React + TypeScript + Tailwind CSS**, **PostgreSQL 16**, **Microsoft Entra External ID** (SSO + App Roles RBAC), and **Keyless Azure AI** (an SSE-streaming AI Concierge powered by `gpt-4.1-mini`, `Microsoft.Extensions.AI` tool calling, RAG policy citations, and Azure AI Content Safety).
+
+- **Live Demo:** https://richstay.richv.win
 - **OpenAPI / Swagger UI:** https://richstay.richv.win/api
 
 ---
 
-## Screenshots
+## Cloud Architecture
 
-### Browse Stays & Property Booking
+![RichStay Production Cloud Architecture](docs/architecture.jpg)
+
+### End-to-End Request & AI Flow
+1. **Edge & Identity:** Users access `https://richstay.richv.win` via **Cloudflare DNS** with an **Azure Managed HTTPS** certificate. Sign-in and self-service Guest sign-up authenticate against **Microsoft Entra External ID** using `@azure/msal-react` (PKCE redirect flow), issuing JWTs carrying the user's Entra Object ID (`oid`) and App Roles (`Admin`, `Host`, `Guest`).
+2. **Clean Architecture API (`Azure Container Apps`):** A single scale-to-zero container serves both the **ASP.NET Core 9 Minimal API** and the production React SPA. `Microsoft.Identity.Web` validates JWTs, enforces role policies (`RequireGuestOrHigher`, `RequireHostOrAdmin`), and scopes bookings and chat sessions strictly to the caller's `oid`.
+3. **Keyless Azure AI Concierge (`POST /api/Concierge/chat`):**
+   - **Content Safety:** Every prompt passes through `Azure.AI.ContentSafety` + off-topic/prompt-injection guardrails before reaching the LLM.
+   - **RAG Grounding:** `PostgresKnowledgeSearchService` dynamically chunks and scores property `CheckInPolicy`, `HouseRules`, and `CancellationPolicy` directly from **Azure Database for PostgreSQL** and attaches structured `PolicyCitation` cards.
+   - **Tool Calling & Streaming:** Authenticated **keylessly** via `DefaultAzureCredential` (System-Assigned Managed Identity with the `Cognitive Services OpenAI User` IAM role), **`gpt-4.1-mini`** runs through `Microsoft.Extensions.AI` (`IChatClient.UseFunctionInvocation()`) with 4 live database tools (`SearchAvailableStays`, `GetMyBookings`, `GetBookingDetails`, `CreateGuestRequest`), streaming tokens over **Server-Sent Events (SSE)** and persisting chat history in PostgreSQL.
+
+---
+
+## Live App Screenshots
+
+### Browse Stays
 ![RichStay Browse Stays](docs/screenshots/browse-stays.jpg)
 
+### Property Details, Policies & Live Pricing
 ![RichStay Property Details and Booking](docs/screenshots/property-booking.png)
 
-### Keyless Azure AI Concierge (`gpt-4.1-mini` + RAG Policy Citations)
-![RichStay AI Concierge with RAG Citations](docs/screenshots/ai-concierge.jpg)
+### Keyless Azure AI Concierge (`gpt-4.1-mini` + RAG Citations)
+![RichStay AI Concierge](docs/screenshots/ai-concierge.jpg)
 
-### Microsoft Entra External ID (Self-Service Sign-Up & App Roles RBAC)
+### Microsoft Entra External ID Self-Service Sign-Up
 ![Microsoft Entra External ID Sign-Up](docs/screenshots/entra-signup.png)
 
-![Microsoft Entra ID App Roles](docs/screenshots/entra-app-roles.png)
+---
 
-### Azure Cloud Deployment (`rg-richstay` & Azure Container Apps)
+## Live Azure Cloud Deployment Proof
+
+### Azure Resource Group (`rg-richstay` — Australia East)
 ![Azure Resource Group rg-richstay](docs/screenshots/azure-resource-group.png)
 
+### Azure Container Apps (`richstay-app` Active Revision)
 ![Azure Container App Revisions](docs/screenshots/azure-container-app.png)
 
----
-
-## Architecture
-
-```mermaid
-flowchart LR
-  User["Browser (React 18 + TypeScript + Tailwind + MSAL React)"]
-  Entra["Microsoft Entra External ID\n(SSO + App Roles: Admin / Host / Guest)"]
-  ACA["Azure Container Apps (richstay-app)\nASP.NET Core 9 Minimal API + Static SPA\nSystem-Assigned Managed Identity"]
-  PG[("Azure PostgreSQL Flexible Server\nPG 16 + EF Core 9\nProperties, Bookings, Requests, Chat History")]
-  OAI["Azure OpenAI / Foundry\n(gpt-4.1-mini)\nIChatClient + AIFunctionFactory Tools"]
-  Safety["Azure AI Content Safety\n(F0 Free Tier)"]
-
-  User -- "1. Sign in (MSAL Redirect)" --> Entra
-  User -- "2. HTTPS + Entra JWT Bearer" --> ACA
-  ACA -- "Validate JWT + oid + Roles" --> Entra
-  ACA -- "EF Core + RAG Policy Search" --> PG
-  ACA -- "Keyless DefaultAzureCredential\n(Cognitive Services OpenAI User)" --> OAI
-  ACA -- "Keyless DefaultAzureCredential\n(Cognitive Services User)" --> Safety
-```
-
-### Architectural Principles
-- **Clean Architecture isolation:** All Azure SDKs (`Microsoft.Identity.Web`, `Azure.Identity`, `Azure.AI.OpenAI`, `Microsoft.Extensions.AI`, `Azure.AI.ContentSafety`) live strictly inside `src/Infrastructure/` behind interfaces in `src/Application/Common/Interfaces/` (`IUser`, `IConciergeService`, `IKnowledgeSearchService`, `IContentSafetyService`).
-- **Zero committed secrets:** Keyless `DefaultAzureCredential` (Managed Identity on Azure, `az login` locally), Azure Container App Secrets for the database connection string, and `dotnet user-secrets` for local overrides.
-- **Budget-safe Azure deployment:** Runs on scale-to-zero Azure Container Apps, Burstable `Standard_B1ms` PostgreSQL Flexible Server, Content Safety `F0` Free tier, Entra ID Free, and pay-per-token `gpt-4.1-mini` (\$0 when idle).
+### Microsoft Entra ID App Roles (`Admin`, `Host`, `Guest`)
+![Microsoft Entra ID App Roles](docs/screenshots/entra-app-roles.png)
 
 ---
 
-## Core Features
+## Tech Stack & Cloud Infrastructure
 
-### 1. RichStay Booking Platform
-- **Browse Stays (`/`):** Filter active properties by location, max nightly price, and guest count.
-- **Property Details & Booking (`/stays/:id`):** View amenities, check-in/house-rules/cancellation policies, live total price calculation, overlap validation, and unique `RS-YYYY-XXXX` booking reference generation.
-- **My Bookings (`/my-bookings`):** Scoped strictly to the signed-in user's Entra Object ID (`oid`), with booking cancellation and inline guest service requests (`LateCheckout`, `Housekeeping`, `AirportPickup`, `Other`).
-- **Host / Staff Dashboard (`/host`):** Role-gated to `Host` and `Admin` — manage guest request statuses & staff responses, view all bookings, and create new properties.
-
-### 2. Microsoft Entra ID SSO & App Roles RBAC
-- **Backend (`Microsoft.Identity.Web`):** Validates Entra JWT Bearer tokens, extracts `oid`, display name, email (`preferred_username`), and App Roles (`Admin`, `Host`, `Guest`), and enforces policies (`RequireGuestOrHigher`, `RequireHostOrAdmin`, `RequireAdmin`) + per-user `oid` ownership checks inside MediatR handlers.
-- **Frontend (`@azure/msal-react` + `@azure/msal-browser` v3):** Redirect SSO flow, silent token acquisition, Bearer header injection, and role-gated navigation.
-- **Local Dev Mode:** When `AzureAd` is unconfigured in `Development`, a Dev-only `DevDemo` handler and navbar role switcher (`Guest` / `Host` / `Admin`) let you test RBAC immediately without an Azure tenant.
-
-### 3. Keyless Azure AI Concierge (SSE Streaming)
-- **Floating Chat Widget (`ConciergeWidget.tsx`):** Streams responses token-by-token over Server-Sent Events (`POST /api/Concierge/chat`) and persists user-scoped `ChatSession` / `ChatMessage` history in PostgreSQL (`GET /api/Concierge/sessions`).
-- **Database Tool Calling (`AIFunctionFactory.Create` in `ConciergeTools.cs`):**
-  - `SearchAvailableStays(location, checkIn, checkOut, guests, maxPrice)`
-  - `GetMyBookings()`
-  - `GetBookingDetails(bookingRef)`
-  - `CreateGuestRequest(bookingRef, requestType, notes)`
-- **RAG Policy Citations (`PostgresKnowledgeSearchService.cs`):** Dynamically chunks and searches property `CheckInPolicy`, `HouseRules`, and `CancellationPolicy` directly from PostgreSQL and attaches clickable `PolicyCitation` cards.
-- **Content Safety (`AzureContentSafetyService.cs`):** Combines `Azure.AI.ContentSafety` with fast off-topic and prompt-injection guardrails to block unsafe or non-hospitality prompts cleanly.
+| Layer | Technology / Service | Details |
+|---|---|---|
+| **Backend** | C# / .NET 9, ASP.NET Core Minimal APIs | Clean Architecture (`Domain`, `Application`, `Infrastructure`, `Web`), MediatR CQRS, FluentValidation, AutoMapper, NSwag OpenAPI |
+| **Frontend** | React 18, TypeScript, Tailwind CSS | React Router, MSAL React v3 (`@azure/msal-browser`), SSE streaming chat widget |
+| **Database** | Azure Database for PostgreSQL Flexible Server | PostgreSQL 16 (`Standard_B1ms`), EF Core 9 (`Npgsql`), automated migrations & seed data |
+| **Auth & RBAC** | Microsoft Entra External ID | `Microsoft.Identity.Web` JWT validation, App Roles (`Admin`, `Host`, `Guest`), `oid`-scoped ownership |
+| **Azure AI** | Azure OpenAI (`gpt-4.1-mini`) + Content Safety (`F0`) | Keyless `DefaultAzureCredential` (Managed Identity), `Microsoft.Extensions.AI` (`IChatClient`, `AIFunctionFactory`), PostgreSQL RAG |
+| **Hosting & Edge** | Azure Container Apps + Cloudflare DNS | Multi-stage `Dockerfile` (`linux/amd64`), scale-to-zero, Azure Managed TLS (`richstay.richv.win`) |
+| **CI/CD & Testing** | GitHub Actions + Azure Container Registry | Automated 133-test suite (9 Domain + 92 Application + 32 React) + ESLint + container image build/push |
 
 ---
 
-## Project Structure
-
-```text
-├── Dockerfile                          # Multi-stage Node 22 + .NET 9 SDK -> linux/amd64 runtime
-├── docker-compose.yml                  # Local PostgreSQL 16 (pgvector/pgvector:pg16)
-├── .github/workflows/deploy-azure.yml  # CI/CD: .NET + React tests, lint, ACR image build & push
-├── src/
-│   ├── Domain/                         # Entities, Enums, Role & Policy constants
-│   ├── Application/                    # MediatR CQRS, FluentValidation, AutoMapper, AI/Auth interfaces
-│   ├── Infrastructure/                 # EF Core + Npgsql, Migrations, Seeder, Entra ID, Azure AI SDKs
-│   └── Web/                            # ASP.NET Core Minimal APIs, NSwag, React ClientApp
-├── tests/
-│   ├── Domain.UnitTests/               # 9 unit tests
-│   └── Application.UnitTests/          # 92 unit tests (validators, RBAC/oid, RAG, Content Safety)
-└── vault/                              # Project goal & phase changelogs
-```
-
----
-
-## Quickstart — Run Locally (\$0 Azure Spend)
+## Local Quick Start
 
 **Prerequisites:** [.NET 9 SDK](https://dotnet.microsoft.com/download/dotnet/9.0), [Node.js 22+](https://nodejs.org/), and [Docker](https://www.docker.com/).
 
@@ -114,9 +89,9 @@ dotnet run --project src/Web
 npm --prefix src/Web/ClientApp start
 ```
 
-Out of the box, local development runs in **DevDemo** mode (use the top-right **Role** switcher to test `Guest` / `Host` / `Admin`) and runs the AI Concierge in zero-cost RAG + database tool fallback mode.
+In local `Development`, RichStay provides a built-in role switcher (`Guest` / `Host` / `Admin`) and a zero-cost RAG + tool-calling Concierge fallback so the entire app runs locally with **\$0 Azure spend**.
 
-### Connecting Real Entra ID & Azure AI Locally (Keyless)
+### Optional: Connect Real Entra ID & Keyless Azure AI Locally
 ```bash
 az login
 dotnet user-secrets init --project src/Web
@@ -125,20 +100,15 @@ dotnet user-secrets set "AzureAd:TenantId" "<tenant-id>" --project src/Web
 dotnet user-secrets set "AzureAd:ClientId" "<client-id>" --project src/Web
 dotnet user-secrets set "AzureAd:Audience" "<client-id>" --project src/Web
 dotnet user-secrets set "AzureOpenAI:Endpoint" "https://<your-resource>.openai.azure.com/" --project src/Web
-dotnet user-secrets set "AzureOpenAI:DeploymentName" "gpt-4.1-mini-1" --project src/Web
+dotnet user-secrets set "AzureOpenAI:DeploymentName" "<deployment-name>" --project src/Web
 dotnet user-secrets set "AzureContentSafety:Endpoint" "https://<your-safety>.cognitiveservices.azure.com/" --project src/Web
 ```
 Copy `src/Web/ClientApp/.env.example` to `src/Web/ClientApp/.env.local` and set your `REACT_APP_ENTRA_*` values.
 
----
-
-## Testing & CI/CD
-
+### Running Tests
 ```bash
 dotnet test tests/Domain.UnitTests          # 9 passed
 dotnet test tests/Application.UnitTests     # 92 passed
 npm --prefix src/Web/ClientApp test         # 32 passed
 npm --prefix src/Web/ClientApp run lint     # ESLint clean
 ```
-
-Every pull request and push to `main` runs the full `.NET 9` + `React` test suite and lint via [`.github/workflows/deploy-azure.yml`](.github/workflows/deploy-azure.yml), then builds and pushes the `linux/amd64` container image to Azure Container Registry (`richstay15auacr.azurecr.io/richstay:latest`).
