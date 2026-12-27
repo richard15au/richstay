@@ -2,8 +2,8 @@
 
 **RichStay** is a full-stack hotel and property stay booking web application built on **C# / .NET 9 Clean Architecture** (`jasontaylordev/CleanArchitecture`), **React + TypeScript + Tailwind CSS**, **PostgreSQL 16 + EF Core 9**, **Microsoft Entra ID** (SSO + App Roles RBAC), and **Keyless Azure AI** (an embedded SSE-streaming AI Concierge powered by `gpt-4.1-mini`, `Microsoft.Extensions.AI` tool calling, RAG policy citations, and Azure AI Content Safety).
 
-- **Live App (Azure Container Apps):** https://richstay-app.greenwater-b0ae6a7c.australiaeast.azurecontainerapps.io
-- **OpenAPI / Swagger UI:** https://richstay-app.greenwater-b0ae6a7c.australiaeast.azurecontainerapps.io/api
+- **Live App (Azure Container Apps):** https://richstay.richv.win
+- **OpenAPI / Swagger UI:** https://richstay.richv.win/api
 
 ---
 
